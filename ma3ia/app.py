@@ -542,8 +542,8 @@ def _executer_chat(payload: ChatPayload, annulation=None):
             except Exception as e:
                 res, erreur = f"Erreur d'exécution de l'outil : {type(e).__name__} : {e}", True
             if b.name == "rescan" and not erreur and not str(res).startswith("Erreur"):
-                INDEX_SHOW = tools.INDEX_TEXTE      # les tours suivants (et les prochaines demandes) voient l'index à jour
-                system = bloc_systeme(INDEX_SHOW)
+                # Prochaines demandes seulement : changer `system` en cours de demande invalide les blocs « thinking » (erreur 400).
+                INDEX_SHOW = tools.INDEX_TEXTE
             logs.append(log_entry + f" ➔ {res}")
             faits.append({"name": b.name, "input": b.input, "result": res if res_brut is None else res_brut,
                           "error": erreur, "attente": ident})
