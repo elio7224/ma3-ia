@@ -505,7 +505,7 @@ def _appliquer_remplacements(xml: str, remplacements: list):
     return xml, bilan, None
 
 
-MAX_COPIES_PAR_APPEL = 200
+MAX_COPIES_PAR_APPEL = 25   # ~150 tokens par copie : au-delà la réponse dépasse MAX_TOKENS et est coupée
 _GUID = re.compile(r'\s+Guid="[^"]*"')
 
 

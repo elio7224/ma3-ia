@@ -32,7 +32,7 @@ TOOLS = [
                 "modele": {"type": "string", "description": "Chemin d'un fichier du dossier d'exports, ou 'section/numéro' d'un objet du show"},
                 "copies": {
                     "type": "array",
-                    "description": "Une entrée par objet à créer (200 max)",
+                    "description": "Une entrée par objet à créer (25 max par appel : fais plusieurs appels de suite, sinon ta réponse est coupée)",
                     "items": {
                         "type": "object",
                         "properties": {
