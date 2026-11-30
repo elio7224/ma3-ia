@@ -99,6 +99,7 @@ select.btn{padding:6px 8px;max-width:230px;color:var(--mu)}select.btn option{bac
     <a class="chip" id="plugMaj" href="#" style="display:none;color:var(--yl);border-color:var(--yl);text-decoration:none"></a>
     <a class="chip" id="maj" href="#" style="display:none;color:var(--yl);border-color:var(--yl);text-decoration:none"></a>
     <span class="chip" id="ver" style="color:var(--mt,inherit)"></span>
+    <span class="chip" id="branche" style="display:none;color:var(--yl);border-color:var(--yl)"></span>
     <span class="chip tot" id="cout" title="Coût estimé depuis le lancement de l'app, et plafond (⚙ Réglages)">Session : ≈ 0,000 $</span>
     <button id="bRescan" class="btn">Rescan</button>
     <button id="bNew" class="btn">Nouvelle conversation</button>
@@ -594,6 +595,10 @@ async function verifierVersion() {
   try {
     const v = await J("/version");
     $("ver").textContent = "v" + v.actuelle;
+    const br = $("branche");
+    br.style.display = v.branche && v.branche !== "main" ? "" : "none";
+    br.textContent = "⎇ " + v.branche;
+    br.title = tr(`Tu testes la branche Git « ${v.branche} », pas la version stable (main).`, `You are testing the Git branch "${v.branche}", not the stable version (main).`);
     $("ver").title = tr(`Version de MA3-IA installée : ${v.actuelle}`, `Installed MA3-IA version: ${v.actuelle}`);
     if (!v.nouvelle) return;
     const a = $("maj");

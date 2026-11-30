@@ -296,14 +296,28 @@ def annuler_attente(ident: str):
     return {"ok": True, "message": tr("Annulé : rien n'a été envoyé.", "Cancelled: nothing was sent.")}
 
 
+def branche_git():
+    """Branche Git du dépôt si l'app tourne depuis le code source ; None dans l'installateur."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=os.path.dirname(os.path.abspath(__file__)),
+                           capture_output=True, text=True, timeout=3)
+        return r.stdout.strip() or None if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 @app.get("/api/version")
 def version_disponible():
     """Version installée et, si activé, dernière version publiée sur GitHub."""
     from version import VERSION
     if not reglages.charger()["verifier_mises_a_jour"]:
-        return {"actuelle": VERSION, "derniere": None, "nouvelle": False, "url": None}
-    import mises_a_jour
-    return mises_a_jour.verifier()
+        res = {"actuelle": VERSION, "derniere": None, "nouvelle": False, "url": None}
+    else:
+        import mises_a_jour
+        res = dict(mises_a_jour.verifier())
+    res["branche"] = branche_git()
+    return res
 
 
 @app.post("/api/session/reinitialiser")

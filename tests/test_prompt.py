@@ -1,4 +1,5 @@
 """Le prompt système contient l'aide-mémoire grandMA3 et l'index du show."""
+import os
 import config
 
 
@@ -30,3 +31,9 @@ def test_limiter_historique():
 def test_memo_explique_select():
     t = config.texte_systeme("")
     assert "Select Sequence 2" in t and "Select Page 2" in t
+
+
+def test_prompt_decrit_arborescence_exports():
+    import config
+    t = config.PROMPT_SYSTEME + open(os.path.join(os.path.dirname(config.__file__), "memo_grandma3.md"), encoding="utf-8").read()
+    assert "Arborescence des exports" in t and "datapools/" in t and "lister_exports" in t
