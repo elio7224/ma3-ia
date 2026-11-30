@@ -505,6 +505,14 @@ def _appliquer_remplacements(xml: str, remplacements: list):
     return xml, bilan, None
 
 
+def _rafraichir_index():
+    """Rescan avant de décider qu'un numéro est libre (l'index peut dater : l'utilisateur a pu créer des objets depuis).
+    Renvoie un message d'erreur, ou None si l'index est à jour. C'est une lecture : elle part même en mode validation."""
+    with osc.sans_capture():
+        msg = rescan()
+    return msg if msg.startswith(("Erreur", "Error")) else None
+
+
 MAX_COPIES_PAR_APPEL = 25   # ~150 tokens par copie : au-delà la réponse dépasse MAX_TOKENS et est coupée
 _GUID = re.compile(r'\s+Guid="[^"]*"')
 
@@ -521,6 +529,10 @@ def creer_depuis_modele(section: str = "", modele: str = "", copies: list = None
     numeros = [str(c.get("numero", "")).strip() for c in copies]
     if any(not re.match(r"^\d+(?:\.\d+)?$", n) for n in numeros) or len(set(numeros)) != len(numeros):
         return tr("Erreur : chaque copie doit avoir un 'numero' valide et différent des autres.", "Error: each copy needs a valid 'numero', all different.")
+    if not dry_run and not ecraser:
+        erreur = _rafraichir_index()
+        if erreur:
+            return erreur
     index = INDEX_OBJETS.get(section, {})
     occupes = [(n, index[n]) for n in numeros if n in index]
     if occupes and not ecraser:
@@ -846,6 +858,11 @@ def generate_macros_from_template(start_macro: int = 1, name_template: str = "Ma
                   "montre l'aperçu à l'utilisateur, puis rappelle l'outil sans dry_run une fois qu'il a confirmé.",
                   f"Refused: {total} macros (more than {SEUIL_APERCU_OBLIGATOIRE}). First make the same call with dry_run=true, "
                   "show the preview to the user, then call the tool again without dry_run once they confirm.")
+    if not ecraser:
+        erreur = _rafraichir_index()
+        if erreur:
+            return erreur
+        occupees = _macros_occupees([m[0] for m in macros])
     if occupees and not ecraser:
         return tr(f"Refusé : {len(occupees)} numéro(s) de macro déjà utilisé(s) dans le show, ils seraient écrasés : {_liste_occupees(occupees)}. "
                   "Rien n'a été envoyé. Demande à l'utilisateur s'il veut les écraser (alors ecraser=true) ou choisis une plage libre.",

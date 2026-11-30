@@ -14,6 +14,13 @@ def langue_francaise(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def sans_rescan(monkeypatch):
+    """Pas de console en test : l'index reste celui que le test a posé."""
+    import tools
+    monkeypatch.setattr(tools, "_rafraichir_index", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def bibliotheque_factice(tmp_path, monkeypatch):
     """Les XML de macros sont écrits dans un dossier temporaire, jamais dans la vraie gma3_library."""
     import tools
