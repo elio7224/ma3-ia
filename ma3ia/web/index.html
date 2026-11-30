@@ -519,6 +519,7 @@ const sauver = (extra = {}) => J("/reglages", "POST", { reglages: { osc_hote: $(
 
 async function reglages() {
   R = await J("/reglages"); const r = R.reglages;
+  const lecons = (await J("/lecons")).texte;
   const opts = Object.entries(R.modeles).map(([k, n]) => `<option value="${k}"${k === r.modele_defaut ? " selected" : ""}>${esc(n)}</option>`).join("");
   ouvrir(`<h2>${tr("Réglages", "Settings")}</h2><div class="hint">${tr("Enregistrés dans", "Saved in")} <code>${esc(R.fichier)}</code></div>
   <h4>${tr("Intelligence artificielle", "Artificial intelligence")}</h4>${blocCle()}
@@ -527,6 +528,8 @@ async function reglages() {
   <label>${tr("Plafond de dépense par session, en $ (0 = aucun plafond)", "Spending limit per session, in $ (0 = no limit)")}</label><input id="plaf" type="number" min="0" max="1000" step="0.5" value="${r.plafond_session_usd}">
   <div class="hint">${tr(`Dépensé depuis le lancement : ≈ ${usd(session ? session.cout_usd : 0, 3)} $. Alerte à 80 %, nouvelles demandes bloquées au plafond.`, `Spent since launch: ≈ ${usd(session ? session.cout_usd : 0, 3)} $. Warning at 80%, new requests blocked at the limit.`)}</div>
   <div class="acts2"><button class="btn" id="bRaz">${tr("Remettre le compteur à zéro", "Reset the counter")}</button></div><div class="msg" id="cMsg"></div>
+  <label>${tr("Leçons apprises (une par ligne)", "Learned lessons (one per line)")}</label><textarea id="lecons" rows="5" style="width:100%;max-height:none;resize:vertical">${esc(lecons)}</textarea>
+  <div class="hint">${tr("Quand tu corriges l'IA, elle note une règle ici ; elle la relit à chaque nouvelle demande. Modifie ou supprime des lignes librement (40 maximum).", "When you correct the AI, it writes a rule here and re-reads it at every new request. Edit or delete lines freely (40 maximum).")}</div>
   <h4>${tr("Console grandMA3", "grandMA3 console")}</h4>${blocOsc()}
   <label>${tr("Mode validation (je valide avant l'envoi)", "Approval mode (I approve before sending)")}</label><select id="valid"><option value="false"${r.validation_manuelle ? "" : " selected"}>${tr("Désactivé : l'IA envoie directement", "Off: the AI sends directly")}</option><option value="true"${r.validation_manuelle ? " selected" : ""}>${tr("Activé : je vérifie puis je clique sur Envoyer", "On: I check, then click Send")}</option></select>
   <div class="hint">${tr("Activé, l'IA prépare les commandes (macros, commandes, générations…) sans les envoyer : elles s'affichent dans le chat avec « Envoyer » et « Annuler ». Idéal en répétition. La lecture du show n'est pas concernée.",
@@ -552,6 +555,7 @@ async function reglages() {
   $("bRaz").onclick = async () => { majCout(await J("/session/reinitialiser", "POST")); say("cMsg", true, tr("Compteur remis à zéro.", "Counter reset.")); };
   $("bSave").onclick = async () => {
     const avant = r.langue;
+    await J("/lecons", "POST", { texte: $("lecons").value });
     const d = await sauver({ modele_defaut: $("mod").value, max_tours_outils: $("tours").value, plafond_session_usd: $("plaf").value, sauvegarde_auto: $("sauv").value === "true", validation_manuelle: $("valid").value === "true", verifier_mises_a_jour: $("vmaj").value === "true", dossier_bibliotheque: $("bib").value, dossier_exports: $("expo").value, theme: $("thm").value, langue: $("lng").value });
     if (!d.ok) return say("gMsg", false, Object.values(d.erreurs).join(" "));
     if (d.reglages.langue !== avant) return location.reload();   // nouvelle langue : on recharge toute l'interface

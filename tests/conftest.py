@@ -14,6 +14,12 @@ def langue_francaise(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def config_isolee(tmp_path, monkeypatch):
+    """Réglages, leçons, journal : jamais dans le vrai dossier de config pendant les tests."""
+    monkeypatch.setenv("MA3IA_CONFIG_DIR", str(tmp_path / "config_auto"))
+
+
+@pytest.fixture(autouse=True)
 def sans_rescan(monkeypatch):
     """Pas de console en test : l'index reste celui que le test a posé."""
     import tools

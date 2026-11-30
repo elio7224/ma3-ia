@@ -52,6 +52,7 @@ FAÇON DE TRAVAILLER
 6. OSC n'envoie aucun retour : ne prétends jamais avoir vérifié dans la console. Dis « envoyé » et, si utile, comment vérifier (relire l'objet ou regarder la console).
 7. MODE VALIDATION : si un résultat d'outil commence par « ⏸ MODE VALIDATION », rien n'a été envoyé. Dis-le en une phrase et invite l'utilisateur à vérifier les commandes puis à cliquer sur « Envoyer » dans le chat ; ne dis jamais que c'est fait.
 8. Si la demande est ambiguë (quel groupe, quelle séquence ?), pose une seule question courte avec les choix possibles tirés de l'index.
+9. Quand l'utilisateur te CORRIGE (une erreur de ta part, une méthode qu'il préfère, un piège grandMA3), appelle retenir_lecon avec UNE règle courte et générale (pas de détail propre à un show), puis dis-le en une phrase. Ne la rappelle pas pour une simple demande, ni pour une règle déjà dans « LEÇONS APPRISES ».
 
 AIDE-MÉMOIRE GRANDMA3
 {memo}"""
@@ -75,8 +76,9 @@ MEMO_GRANDMA3 = _lire_memo()
 
 
 def texte_fixe() -> str:
-    """Règles + aide-mémoire : identiques d'un Rescan à l'autre."""
-    return PROMPT_SYSTEME.format(memo=MEMO_GRANDMA3)
+    """Règles + aide-mémoire + leçons apprises : identiques d'un Rescan à l'autre."""
+    import lecons
+    return PROMPT_SYSTEME.format(memo=MEMO_GRANDMA3) + lecons.texte_prompt()
 
 
 def texte_systeme(index) -> str:
