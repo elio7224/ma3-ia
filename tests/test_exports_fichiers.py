@@ -40,3 +40,10 @@ def test_racine_de_lecteur():
     racine = ex.os.path.realpath(ex.os.sep)   # ex. « E:\ » : finit par un séparateur
     assert ex._dans(racine, "dossier/sous") is not None
     assert ex._dans(racine, "..") == racine
+
+
+def test_fichier_trop_gros(tmp_path, monkeypatch):
+    (tmp_path / "gros.txt").write_text("x" * 50, encoding="utf-8")
+    _regler(monkeypatch, tmp_path)
+    monkeypatch.setattr(ex, "MAX_OCTETS", 10)
+    assert ex.lire_export("gros.txt").startswith("Erreur : fichier trop gros")

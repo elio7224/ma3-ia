@@ -6,7 +6,7 @@ en arrière-plan sur un port libre ; rien n'est exposé hors de 127.0.0.1.
 ## Organisation du dépôt
 | Dossier | Contenu |
 |---|---|
-| `ma3ia/` | Tout le code Python : `app.py` (serveur), `desktop.py` (fenêtre), `tools.py` / `outils.py` (outils de l'IA), `reglages.py`, `config.py` (prompt), `i18n.py`, `journal.py`, `doc_ma3.py`, `version.py`, `agent.py` (version terminal) |
+| `ma3ia/` | Tout le code Python : `app.py` (serveur), `desktop.py` (fenêtre), `tools.py` / `outils.py` (outils de l'IA), `reglages.py`, `config.py` (prompt), `i18n.py`, `journal.py`, `doc_ma3.py`, `version.py` |
 | `ma3ia/web/` | Interface (`index.html`) |
 | `ma3ia/assets/` | Icône de l'application |
 | `plugin/` | `ai_index.lua`, le plugin à importer dans la console |

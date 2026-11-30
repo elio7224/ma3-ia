@@ -16,7 +16,7 @@ import json
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 import tools
 from tools import preparer_et_exporter_show, charger_contexte_temp
 from outils import TOOLS, FUNCS
@@ -31,9 +31,25 @@ HISTORIQUE_FICHIER = reglages.chemin_historique()
 
 app = FastAPI()
 
+ORIGINE_LOCALE = r"^http://(127\.0\.0\.1|localhost)(:\d+)?$"
+HOTES_LOCAUX = {"127.0.0.1", "localhost", "[::1]", "testserver"}   # testserver = client de test FastAPI
+
+
+@app.middleware("http")
+async def refuser_hors_local(request, call_next):
+    """L'API pilote la console et la clé API : seule l'interface locale l'appelle. Un autre site web (Origin) ou un
+    nom de domaine qui pointe vers 127.0.0.1 (Host, « DNS rebinding ») est refusé, même pour les POST sans corps."""
+    hote = request.headers.get("host", "")
+    hote = hote if hote.endswith("]") else hote.rsplit(":", 1)[0]    # sans le port ([::1] garde ses crochets)
+    origine = request.headers.get("origin")
+    if hote not in HOTES_LOCAUX or (origine and not re.match(ORIGINE_LOCALE, origine)):
+        return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
+    allow_origin_regex=ORIGINE_LOCALE,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -301,7 +317,8 @@ def branche_git():
     import subprocess
     try:
         r = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=os.path.dirname(os.path.abspath(__file__)),
-                           capture_output=True, text=True, timeout=3)
+                           capture_output=True, text=True, timeout=3,
+                           creationflags=0x08000000 if sys.platform == "win32" else 0)   # CREATE_NO_WINDOW : pas de console qui clignote
         return r.stdout.strip() or None if r.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None

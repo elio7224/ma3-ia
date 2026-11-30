@@ -10,6 +10,7 @@ from i18n import tr
 EXTENSIONS = {".xml", ".json", ".lua", ".txt", ".csv", ".md"}
 TAILLE_PARTIE = 20000   # caractères par partie lue
 MAX_LISTE = 200
+MAX_OCTETS = 5_000_000   # au-delà : refusé (un gros fichier bloquerait l'app et le contexte de l'IA)
 
 
 def _racine():
@@ -66,6 +67,9 @@ def lire_texte(chemin: str):
         return None, tr(f"Erreur : fichier introuvable, non lisible ou hors du dossier d'exports : {chemin!r}.",
                         f"Error: file not found, unreadable or outside the exports folder: {chemin!r}.")
     try:
+        if os.path.getsize(p) > MAX_OCTETS:
+            return None, tr(f"Erreur : fichier trop gros ({os.path.getsize(p) // 1024} Ko, maximum {MAX_OCTETS // 1024} Ko).",
+                            f"Error: file too large ({os.path.getsize(p) // 1024} KB, maximum {MAX_OCTETS // 1024} KB).")
         with open(p, encoding="utf-8-sig", errors="replace") as f:
             return f.read(), None
     except OSError as e:

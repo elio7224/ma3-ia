@@ -1,4 +1,4 @@
-"""Outils exposés au modèle : définitions (TOOLS) et fonctions (FUNCS), partagés par app.py et agent.py."""
+"""Outils exposés au modèle : définitions (TOOLS) et fonctions (FUNCS), partagés avec app.py."""
 from doc_ma3 import doc_grandma3
 from exports_fichiers import lire_export, lister_exports
 from tools import (

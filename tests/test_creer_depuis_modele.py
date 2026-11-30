@@ -18,6 +18,7 @@ class FauxMA3:
 def _preparer(monkeypatch, tmp_path):
     faux = FauxMA3()
     monkeypatch.setattr(tools, "ma3", faux)
+    monkeypatch.setattr(tools, "DELAI_IMPORT_S", 0)
     monkeypatch.setattr(tools, "sauvegarder_avant_masse", lambda: "")
     monkeypatch.setattr(tools, "INDEX_OBJETS", {"sequences": {"101": "Existante"}})
     (tmp_path / "modele.xml").write_text(XML, encoding="utf-8")
@@ -51,3 +52,16 @@ def test_dry_run_et_erreurs(monkeypatch, tmp_path):
     assert tools.creer_depuis_modele("sequences", "modele.xml", [{"numero": "102", "remplacements": [{"ancien": "absent", "nouveau": "x"}]}]).startswith("[102] Erreur")
     assert tools.creer_depuis_modele("sequences", "../hors.xml", [_copie("102", "X")]).startswith("Erreur")
     assert faux.envoyes == []
+
+
+def test_rescan_avant_de_verifier_les_numeros(monkeypatch, tmp_path):
+    """Un objet créé à la main depuis le dernier rescan ne doit pas être écrasé."""
+    faux = _preparer(monkeypatch, tmp_path)
+
+    def rescan_qui_voit_105():
+        tools.INDEX_OBJETS = {"sequences": {"101": "Existante", "105": "Faite a la main"}}
+    monkeypatch.setattr(tools, "_rafraichir_index", lambda: rescan_qui_voit_105())
+    assert tools.creer_depuis_modele("sequences", "modele.xml", [_copie("105", "X")]).startswith("Erreur")
+    assert faux.envoyes == []
+    monkeypatch.setattr(tools, "_rafraichir_index", lambda: "Erreur : plugin muet")
+    assert tools.creer_depuis_modele("sequences", "modele.xml", [_copie("106", "X")]) == "Erreur : plugin muet"
