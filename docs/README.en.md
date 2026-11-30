@@ -24,7 +24,13 @@ it reads your showfile (index + XML exports) and sends commands to the console o
 - Answer questions about your show (macros, sequences, presets, groups, MAtricks, appearances).
 - Create and edit objects: macros (including in bulk), MAtricks, effect grids, free commands.
   Macros are created through **XML import**: lines may contain quotes (`Lua "…"`) without breaking.
-  Layouts, groups, sequences, presets…: edited through **XML** (exact replacements, original kept, `/Overwrite` re-import).
+  Layouts, groups, sequences, presets…: edited through **XML** (exact replacements, `/Overwrite` re-import).
+  The AI first reads the object, shows a preview, then applies it; the show is saved (`SaveShow`) and the original XML
+  is kept in `gma3_library/datapools/<section>/` (`ma3ia_sauvegarde_<no>_….xml`).
+- **Create from a template**: copies of a template XML (e.g. an exported sequence) to free numbers, changing only the name,
+  group, preset… Nothing is overwritten without your approval.
+- **Read your exported files** (USB stick, PC folder), read-only: pick the "Exports folder" in Settings.
+- **Rescan by the AI**: it re-reads the show after a change to check its own work.
 - Look up the official grandMA3 manual when it is unsure about a syntax.
 - **Approval mode** (optional): the AI prepares the commands without sending them; you check them in the chat,
   then click "Send" or "Cancel". Ideal in rehearsal.

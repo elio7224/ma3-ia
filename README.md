@@ -24,7 +24,13 @@ il lit ton showfile (index + exports XML) et envoie des commandes à la console 
 - Répondre à des questions sur ton show (macros, séquences, presets, groupes, MAtricks, apparences).
 - Créer et modifier des objets : macros (y compris en masse), MAtricks, grilles d'effets, commandes libres.
   Les macros sont créées par **import XML** : les lignes peuvent contenir des guillemets (`Lua "…"`) sans être cassées.
-  Layouts, groupes, séquences, presets… : modification par **XML** (remplacements exacts, original sauvegardé, réimport `/Overwrite`).
+  Layouts, groupes, séquences, presets… : modification par **XML** (remplacements exacts, réimport `/Overwrite`).
+  L'IA relit d'abord l'objet, montre un aperçu, puis applique ; le show est sauvegardé (`SaveShow`) et l'XML d'origine
+  est gardé dans `gma3_library/datapools/<section>/` (`ma3ia_sauvegarde_<n°>_….xml`).
+- **Créer depuis un modèle** : copies d'un XML modèle (ex. une séquence d'export) vers des numéros libres, en ne changeant
+  que le nom, le groupe, le preset… Rien n'est écrasé sans ton accord.
+- **Lire tes fichiers exportés** (clé USB, dossier du PC) en lecture seule : choisis le « Dossier d'exports » dans les Réglages.
+- **Rescan par l'IA** : elle relit le show après une modification pour vérifier son travail.
 - Consulter le manuel officiel grandMA3 quand il doute d'une syntaxe.
 - **Mode validation** (réglable) : l'IA prépare les commandes sans les envoyer, tu les vérifies dans le chat
   puis tu cliques sur « Envoyer » ou « Annuler ». Idéal en répétition.
