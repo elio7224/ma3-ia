@@ -69,7 +69,8 @@ TOOLS = [
             "{var:'groupe', start:1, count:8}], remplacements=[{ancien:'Color Group 1 Blue', nouveau:'Color Group {groupe} {couleur}'}]. "
             "Chaque copie = un numéro LIBRE + des remplacements de texte exacts (comme modifier_xml). Refuse les numéros déjà "
             "utilisés (sauf ecraser=true demandé par l'utilisateur). Procédure : lire le modèle (lire_export / lire_xml_temp), "
-            "dry_run=true avec UNE copie, puis l'appel réel ; fais un rescan avant de vérifier. À préférer à Assign / Store pour "
+            "dry_run=true avec UNE copie, puis l'appel réel ; fais un rescan avant de vérifier. Fais UN SEUL appel de cet outil par réponse (un lot ou une couleur à la fois) : plusieurs appels longs en parallèle "
+            "dépassent la longueur maximale et la réponse est coupée. À préférer à Assign / Store pour "
             "reproduire un objet existant : une recette complète, groupe + preset + MAtricks dans la même recette."
         ),
         "input_schema": {
