@@ -152,6 +152,75 @@ def rescan() -> str:
               f"{msg} Index up to date: {nb} objects. Created or modified objects can now be read with lire_xml_temp.")
 
 
+FICHIER_EXPLORATEUR = "ai_explorer.json"
+VERSION_PLUGIN_EXPLORATEUR = 3      # le mode « explorer » du plugin date de la version 3
+TAILLE_MAX_EXPLORATEUR = 15000
+_CHEMIN_EXPLORATEUR = re.compile(r"^[\w .\-]+(/[\w .\-]+)*$")
+
+
+def _texte_explorateur(d: dict) -> str:
+    if "erreur" in d:
+        return tr(f"Erreur : {d['erreur']} (chemin : pool puis numéros, ex. Groups/1).", f"Error: {d['erreur']} (path: pool then numbers, e.g. Groups/1).")
+    lignes = [tr(f"Objet {d['chemin']} (adresse console : {d['adresse']})", f"Object {d['chemin']} (console address: {d['adresse']})")]
+
+    def noeud(n, niveau):
+        pre = "  " * niveau
+        enfants = tr(f", {n['nb_enfants']} enfant(s)", f", {n['nb_enfants']} child(ren)") if n["nb_enfants"] else ""
+        lignes.append(f"{pre}- {n['nom']} [n°{n['no'] if n['no'] is not None else '?'}] {n['classe']}{enfants}")
+        if niveau <= 1:     # propriétés détaillées seulement pour l'objet et ses enfants directs (sinon trop long)
+            props = ", ".join(f"{k}={v}" for k, v in n["proprietes"].items() if v not in ("", "nil"))
+            if props:
+                lignes.append(f"{pre}    {tr('propriétés', 'properties')} : {props}")
+        for e in n["enfants"]:
+            noeud(e, niveau + 1)
+    noeud(d["arbre"], 0)
+    for cle, titre in (("references", tr("Référencé par / référence", "References")), ("dependances", tr("Dépend de", "Depends on"))):
+        if d.get(cle):
+            lignes.append(f"{titre} : " + " ; ".join(d[cle]))
+    if d.get("tronque"):
+        lignes.append(tr("(arbre tronqué : réduis la profondeur ou vise un sous-objet)", "(tree truncated: lower the depth or target a sub-object)"))
+    texte = "\n".join(lignes)
+    return texte[:TAILLE_MAX_EXPLORATEUR] + (tr("\n… [coupé]", "\n… [cut]") if len(texte) > TAILLE_MAX_EXPLORATEUR else "")
+
+
+def explorer_objet(chemin: str = "", profondeur: int = 2) -> str:
+    """Demande au plugin AI_Index (version 3+) de décrire un objet du show : propriétés, enfants, références. Lecture seule."""
+    chemin = (chemin or "").strip().strip("/")
+    if not _CHEMIN_EXPLORATEUR.match(chemin):
+        return tr("Erreur : chemin invalide. Format : nom du pool puis numéros, ex. Groups/1, Sequences/116, PresetPools/4/12.",
+                  "Error: invalid path. Format: pool name then numbers, e.g. Groups/1, Sequences/116, PresetPools/4/12.")
+    try:
+        prof = min(max(int(profondeur if profondeur is not None else 2), 0), 4)
+    except (TypeError, ValueError):
+        prof = 2
+    if VERSION_PLUGIN_CONSOLE is not None and VERSION_PLUGIN_CONSOLE < VERSION_PLUGIN_EXPLORATEUR:
+        return tr(f"Erreur : le plugin AI_Index de la console est trop ancien (version {VERSION_PLUGIN_CONSOLE}, il faut la {VERSION_PLUGIN_EXPLORATEUR}). "
+                  "L'utilisateur doit le mettre à jour dans ⚙ Réglages.",
+                  f"Error: the console's AI_Index plugin is too old (version {VERSION_PLUGIN_CONSOLE}, version {VERSION_PLUGIN_EXPLORATEUR} needed). "
+                  "The user must update it in ⚙ Settings.")
+    sortie = os.path.join(os.path.dirname(_fichier_index()), FICHIER_EXPLORATEUR)
+    try:
+        if os.path.exists(sortie):
+            os.remove(sortie)
+    except OSError as e:
+        return tr(f"Erreur : ancien fichier non supprimé ({e}).", f"Error: old file not deleted ({e}).")
+    with osc.sans_capture():       # lecture : part même en mode validation
+        ma3.send(f'Plugin "{PLUGIN_NOM}" "explorer|{chemin}|{prof}|{sortie.replace(os.sep, "/")}"')
+    debut = time.time()
+    while time.time() - debut < DELAI_MAX_PLUGIN:
+        if os.path.exists(sortie):
+            try:
+                with open(sortie, encoding="utf-8-sig", errors="replace") as f:
+                    return _texte_explorateur(json.load(f))
+            except (ValueError, OSError):
+                pass            # fichier en cours d'écriture : on réessaie
+        time.sleep(0.25)
+    return tr(f"Erreur : pas de réponse du plugin en {DELAI_MAX_PLUGIN} s. Vérifie que la console est allumée, que le plugin AI_Index est "
+              f"installé en version {VERSION_PLUGIN_EXPLORATEUR} (⚙ Réglages) et que le chemin existe.",
+              f"Error: no answer from the plugin within {DELAI_MAX_PLUGIN} s. Check that the console is on, that the AI_Index plugin is "
+              f"installed in version {VERSION_PLUGIN_EXPLORATEUR} (⚙ Settings) and that the path exists.")
+
+
 def _cle_tri(numero: str):
     try:
         return tuple(int(x) for x in numero.split("."))

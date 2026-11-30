@@ -5,6 +5,7 @@ from lecons import retenir_lecon
 from tools import (
     configure_matricks,
     creer_depuis_modele,
+    explorer_objet,
     create_macro,
     generate_macros_from_template,
     lire_xml_temp,
@@ -14,6 +15,24 @@ from tools import (
 )
 
 TOOLS = [
+    {
+        "name": "explorer_objet",
+        "description": (
+            "Demande à la console de décrire un objet du show en direct : toutes ses propriétés, ses enfants (ex. les projecteurs "
+            "d'un groupe, les cues d'une séquence) et ses références / dépendances (qui l'utilise, ce qu'il utilise). Lecture seule, "
+            "bien plus rapide et léger que lire un XML. Chemin = nom du pool puis numéros : 'Groups/1', 'Sequences/116', "
+            "'PresetPools/4/12'. Les noms de pools sont ceux de l'index (SECTION). Profondeur 0 à 4 (défaut 2). "
+            "À utiliser pour « que contient le groupe 3 ? », « quelles séquences utilisent ce preset ? ». Nécessite le plugin AI_Index 3+."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "chemin": {"type": "string", "description": "Pool puis numéros, ex : Groups/1"},
+                "profondeur": {"type": "integer", "description": "Niveaux d'enfants à lire, 0 à 4 (défaut 2)"}
+            },
+            "required": ["chemin"]
+        }
+    },
     {
         "name": "chercher_doc",
         "description": (
@@ -255,6 +274,7 @@ TOOLS = [
 ]
 
 FUNCS = {
+    "explorer_objet": explorer_objet,
     "chercher_doc": chercher_doc,
     "retenir_lecon": retenir_lecon,
     "creer_depuis_modele": creer_depuis_modele,

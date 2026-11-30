@@ -63,6 +63,11 @@ Dossier racine `gma3_library` (Windows : `C:\ProgramData\MALightingTechnology\gm
   Pour une cue à recette unique (groupe + preset + MAtricks ensemble), copie la structure d'un export existant.
 - Un `Import … /Overwrite` écrase sans demander : toujours vérifier les numéros libres (rescan) avant.
 
+## Comprendre le show en direct
+- explorer_objet("Groups/1") : propriétés, enfants (projecteurs d'un groupe, cues d'une séquence) et références / dépendances
+  (« qui utilise ce preset ? »). Plus léger que lire_xml_temp ; chemin = pool de l'index puis numéros (Sequences/116, PresetPools/4/12).
+- Pour un objet à modifier ou recopier, lire_xml_temp reste la référence (XML complet).
+
 ## Format compact renvoyé par lire_xml_temp
 - Une ligne par élément, indentée : `Cue Name=Refrain No=5` → `Part` → `PresetData` → phasers.
 - `[ID 401-412] Phaser Attribute=Dimmer AbsPreset=uDimmer.70 Fade=1.50 -> Step Absolute=*70` :
