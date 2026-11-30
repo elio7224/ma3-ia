@@ -301,7 +301,8 @@ def branche_git():
     import subprocess
     try:
         r = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=os.path.dirname(os.path.abspath(__file__)),
-                           capture_output=True, text=True, timeout=3)
+                           capture_output=True, text=True, timeout=3,
+                           creationflags=0x08000000 if sys.platform == "win32" else 0)   # CREATE_NO_WINDOW : pas de console qui clignote
         return r.stdout.strip() or None if r.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
