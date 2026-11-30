@@ -38,6 +38,7 @@ DEFAUTS = {
     "osc_hote": "127.0.0.1",
     "osc_port": 8000,
     "dossier_bibliotheque": BIBLIOTHEQUE_DEFAUT,
+    "dossier_exports": "",          # dossier d'exports lisible par l'IA (clé USB…), vide = désactivé
     "theme": "sombre",
     "max_tours_outils": MAX_TOURS_OUTILS,
     "plafond_session_usd": 1.0,     # 0 = pas de plafond
@@ -110,6 +111,8 @@ def _valider(cle: str, valeur):
     if cle == "dossier_bibliotheque":
         v = str(valeur).strip().strip('"').strip("'").strip()
         return (os.path.expanduser(v), None) if v else (None, tr("Chemin vide.", "Empty path."))
+    if cle == "dossier_exports":
+        return os.path.expanduser(str(valeur).strip().strip('"').strip("'").strip()), None
     if cle == "theme":
         return (valeur, None) if valeur in THEMES else (None, tr(f"Thème inconnu : {valeur!r}.", f"Unknown theme: {valeur!r}."))
     if cle == "max_tours_outils":

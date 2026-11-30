@@ -45,6 +45,17 @@ Préfixes vus dans les exports : `g` = global, `s` = sélectif, `u` = universel 
 - Pour revenir en arrière : Menu → Backup → Load → Backup Shows → choisir la copie d'avant l'action.
 - Si le résultat d'un outil indique la sauvegarde, dis-le en une phrase à l'utilisateur.
 
+## Arborescence des exports (gma3_library)
+Dossier racine `gma3_library` (Windows : `C:\ProgramData\MALightingTechnology\gma3_library`). Un export = un fichier `<nom>.xml`.
+- `datapools/` : un sous-dossier par pool : `macros`, `presets`, `layouts`, `groups`, `sequences`, `matricks`, `shapes`,
+  `plugins`, `filters`, `generators`, `worlds`, `timecodes`, `timers`, `quickeys`, `executorpages`, `executorconfigurations`, `bitmaps`.
+- `appearances/` : apparences (hors DataPool). `fixturetypes/`, `fixturetyperesources/`, `colorthemes/`, `templateshows/`, `mvr/`, `inout/`, `users/`, `userprofiles/`.
+- Dans chaque dossier, `Temp/` = export en cours fait par l'app (vidé à chaque Rescan) : ne pas le lister avec lister_exports.
+- Fichiers à ignorer : `ai_index.json` (l'index déjà dans ton prompt), `libcache*`, `*.dat`.
+- Les noms de fichiers sont les NOMS des objets (pas leurs numéros) : pour un objet du show ouvert, utilise lire_xml_temp avec le numéro.
+- Fichiers d'un dossier d'exports de l'utilisateur (clé USB…) : lister_exports (commence par `sous_dossier="datapools/macros"`
+  ou le pool voulu, pas tout le dossier), puis lire_export avec le chemin relatif.
+
 ## Format compact renvoyé par lire_xml_temp
 - Une ligne par élément, indentée : `Cue Name=Refrain No=5` → `Part` → `PresetData` → phasers.
 - `[ID 401-412] Phaser Attribute=Dimmer AbsPreset=uDimmer.70 Fade=1.50 -> Step Absolute=*70` :
