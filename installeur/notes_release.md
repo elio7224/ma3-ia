@@ -1,3 +1,19 @@
+## Nouveautés de la 1.7.0 / What's new in 1.7.0
+
+- **Fichiers exportés lisibles par l'IA** (clé USB, dossier du PC) : choisis le « Dossier d'exports » dans les Réglages.
+  Lecture seule, limitée à ce dossier ; l'arborescence de `gma3_library` est expliquée à l'IA.
+- **Créer depuis un modèle** : copies d'un XML modèle (ex. une séquence d'export) vers des numéros libres, en changeant
+  seulement le nom, le groupe, le preset… Refuse d'écraser un objet existant sans ton accord.
+- **L'IA peut faire un Rescan** pour relire le show et vérifier son travail ; l'index est aussi rafraîchi avant de choisir des numéros libres.
+- **Branche Git affichée** à côté de la version quand tu testes autre chose que `main`.
+- **Sécurité** : l'API locale refuse les autres sites web ; le contenu des fichiers lus n'est jamais pris pour un ordre ;
+  taille maximale des fichiers lus ; pause entre deux imports.
+
+*English summary:* the AI can read your exported files (USB stick, folder; read-only), create objects from an XML template
+(free numbers only), run a Rescan itself to check its work, and the local API now refuses other websites.
+
+---
+
 ## Nouveautés de la 1.6.0 / What's new in 1.6.0
 
 - **L'IA peut modifier presque tous les objets par XML** : layouts, groupes, séquences, presets, shapes, MAtricks, macros.
