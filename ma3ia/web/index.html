@@ -534,6 +534,8 @@ async function reglages() {
   <div class="hint">${tr("Avant de générer des macros ou d'agir sur une plage (Delete / Store / Copy / Move … Thru …), l'app envoie <code>SaveShow</code> : grandMA3 garde une copie datée dans Backup Shows (Menu › Backup › Load). 2 minutes minimum entre deux sauvegardes.",
     "Before generating macros or acting on a range (Delete / Store / Copy / Move … Thru …), the app sends <code>SaveShow</code>: grandMA3 keeps a dated copy in Backup Shows (Menu › Backup › Load). At least 2 minutes between two backups.")}</div>
   <label>${tr("Dossier gma3_library", "gma3_library folder")}</label><input id="bib" value="${esc(r.dossier_bibliotheque)}">
+  <label>${tr("Dossier d'exports (clé USB…, lecture seule, vide = désactivé)", "Exports folder (USB stick…, read-only, empty = off)")}</label><input id="expo" value="${esc(r.dossier_exports)}">
+  <div class="hint">${tr("L'IA peut lister et lire les fichiers xml / json / lua / txt de ce dossier, rien en dehors.", "The AI can list and read the xml / json / lua / txt files in this folder, nothing outside it.")}</div>
   <div class="acts2"><button class="btn" id="bPlug">${tr("Vérifier le plugin AI_Index", "Check the AI_Index plugin")}</button></div><div class="hint" id="plugEtat">${blocPlugin(R.plugin)}</div>${blocInstallPlugin(false)}
   <h4>${tr("Apparence et données", "Appearance and data")}</h4>
   ${blocLangue(r.langue)}
@@ -549,7 +551,7 @@ async function reglages() {
   $("bRaz").onclick = async () => { majCout(await J("/session/reinitialiser", "POST")); say("cMsg", true, tr("Compteur remis à zéro.", "Counter reset.")); };
   $("bSave").onclick = async () => {
     const avant = r.langue;
-    const d = await sauver({ modele_defaut: $("mod").value, max_tours_outils: $("tours").value, plafond_session_usd: $("plaf").value, sauvegarde_auto: $("sauv").value === "true", validation_manuelle: $("valid").value === "true", verifier_mises_a_jour: $("vmaj").value === "true", dossier_bibliotheque: $("bib").value, theme: $("thm").value, langue: $("lng").value });
+    const d = await sauver({ modele_defaut: $("mod").value, max_tours_outils: $("tours").value, plafond_session_usd: $("plaf").value, sauvegarde_auto: $("sauv").value === "true", validation_manuelle: $("valid").value === "true", verifier_mises_a_jour: $("vmaj").value === "true", dossier_bibliotheque: $("bib").value, dossier_exports: $("expo").value, theme: $("thm").value, langue: $("lng").value });
     if (!d.ok) return say("gMsg", false, Object.values(d.erreurs).join(" "));
     if (d.reglages.langue !== avant) return location.reload();   // nouvelle langue : on recharge toute l'interface
     applyTheme(d.reglages.theme); $("modele").value = d.reglages.modele_defaut;

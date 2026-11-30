@@ -1,5 +1,6 @@
 """Outils exposés au modèle : définitions (TOOLS) et fonctions (FUNCS), partagés par app.py et agent.py."""
 from doc_ma3 import doc_grandma3
+from exports_fichiers import lire_export, lister_exports
 from tools import (
     configure_matricks,
     create_macro,
@@ -10,6 +11,32 @@ from tools import (
 )
 
 TOOLS = [
+    {
+        "name": "lister_exports",
+        "description": (
+            "Liste les fichiers exportés (xml, json, lua, txt, csv, md) du dossier d'exports choisi par l'utilisateur "
+            "(ex. clé USB, export de la console). Lecture seule. Sert à travailler sur des fichiers hors du show ouvert."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"sous_dossier": {"type": "string", "description": "Sous-dossier à lister (vide = tout le dossier d'exports)"}}
+        }
+    },
+    {
+        "name": "lire_export",
+        "description": (
+            "Lit un fichier exporté du dossier d'exports (chemin relatif tel que donné par lister_exports). Lecture seule. "
+            "Un fichier long est découpé en parties : lis les suivantes avec 'partie'."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "chemin": {"type": "string", "description": "Chemin relatif, ex : macros/Macro 2002.xml"},
+                "partie": {"type": "integer", "description": "Numéro de partie (défaut 1)"}
+            },
+            "required": ["chemin"]
+        }
+    },
     {
         "name": "doc_grandma3",
         "description": (
@@ -148,6 +175,8 @@ TOOLS = [
 ]
 
 FUNCS = {
+    "lister_exports": lister_exports,
+    "lire_export": lire_export,
     "doc_grandma3": doc_grandma3,
     "lire_xml_temp": lire_xml_temp,
     "configure_matricks": configure_matricks,
