@@ -26,7 +26,7 @@ FICHIER_XML = reglages.PLUGIN_FICHIER          # ai_index.xml
 TAILLE_BLOC = 1024
 DATA_VERSION = "2.5.1.0"                        # identique à un export réel de grandMA3 2.5
 PAUSE_APRES_IMPORT_S = 2.0
-VERSION_ATTENDUE = 2                            # = VERSION_PLUGIN dans plugin/ai_index.lua
+VERSION_ATTENDUE = 3                            # = VERSION_PLUGIN dans plugin/ai_index.lua
 
 
 def version_dans_index():

@@ -56,6 +56,18 @@ Dossier racine `gma3_library` (Windows : `C:\ProgramData\MALightingTechnology\gm
 - Fichiers d'un dossier d'exports de l'utilisateur (clé USB…) : lister_exports (commence par `sous_dossier="datapools/macros"`
   ou le pool voulu, pas tout le dossier), puis lire_export avec le chemin relatif.
 
+## Pièges déjà rencontrés (observés sur une vraie console)
+- `Import Sequence Library "x.xml" At Sequence N` : « object not found » si le fichier n'est pas dans la bibliothèque de la console.
+  Pour recréer un objet depuis un XML, utilise creer_depuis_modele (écrit le XML dans `datapools/<pool>/` puis `Import <Type> <n> "<fichier>" /Overwrite`).
+- `Assign Group … At Sequence N Cue Y` puis `Assign Preset …` : le groupe et le preset finissent dans des recettes (Recipe) SÉPARÉES.
+  Pour une cue à recette unique (groupe + preset + MAtricks ensemble), copie la structure d'un export existant.
+- Un `Import … /Overwrite` écrase sans demander : toujours vérifier les numéros libres (rescan) avant.
+
+## Comprendre le show en direct
+- explorer_objet("Groups/1") : propriétés, enfants (projecteurs d'un groupe, cues d'une séquence) et références / dépendances
+  (« qui utilise ce preset ? »). Plus léger que lire_xml_temp ; chemin = pool de l'index puis numéros (Sequences/116, PresetPools/4/12).
+- Pour un objet à modifier ou recopier, lire_xml_temp reste la référence (XML complet).
+
 ## Format compact renvoyé par lire_xml_temp
 - Une ligne par élément, indentée : `Cue Name=Refrain No=5` → `Part` → `PresetData` → phasers.
 - `[ID 401-412] Phaser Attribute=Dimmer AbsPreset=uDimmer.70 Fade=1.50 -> Step Absolute=*70` :

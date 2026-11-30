@@ -389,6 +389,24 @@ def ecrire_reglages(payload: ReglagesPayload):
     return {"ok": not erreurs, "erreurs": erreurs, "reglages": r}
 
 
+class LeconsPayload(BaseModel):
+    texte: str = ""
+
+
+@app.get("/api/lecons")
+def lire_lecons():
+    import lecons
+    return {"texte": "\n".join(lecons.lire())}
+
+
+@app.post("/api/lecons")
+def ecrire_lecons(payload: LeconsPayload):
+    import lecons
+    propres = lecons.nettoyer(payload.texte)
+    lecons.ecrire(propres)
+    return {"ok": True, "texte": "\n".join(propres)}
+
+
 @app.post("/api/reglages/cle")
 def enregistrer_cle(payload: ClePayload):
     ok, msg = reglages.enregistrer_cle(payload.cle)
