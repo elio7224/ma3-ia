@@ -582,20 +582,64 @@ def _rafraichir_index():
     return msg if msg.startswith(("Erreur", "Error")) else None
 
 
+MAX_COPIES_GENEREES = 200   # copies développées par des boucles (l'IA ne les écrit pas une à une : pas de limite de tokens)
 DELAI_IMPORT_S = 0.2   # OSC = UDP sans retour : on laisse la console avaler chaque import avant le suivant
-MAX_COPIES_PAR_APPEL = 25   # ~150 tokens par copie : au-delà la réponse dépasse MAX_TOKENS et est coupée
+MAX_COPIES_PAR_APPEL = 25   # copies écrites une à une par l'IA : ~150 tokens par copie : au-delà la réponse dépasse MAX_TOKENS et est coupée
 _GUID = re.compile(r'\s+Guid="[^"]*"')
 
 
-def creer_depuis_modele(section: str = "", modele: str = "", copies: list = None, dry_run: bool = False, ecraser: bool = False) -> str:
+def _copies_depuis_boucles(boucles, numero_depart, pas, remplacements):
+    """(copies, None) ou (None, message d'erreur) : développe les boucles comme generate_macros_from_template.
+    Variables des modèles : celles des boucles, {numero} (numero_depart + idx * pas) et {idx}."""
+    if numero_depart is None or not remplacements:
+        return None, tr("Erreur : avec 'boucles', donne aussi 'numero_depart' et 'remplacements'.",
+                        "Error: with 'boucles', also give 'numero_depart' and 'remplacements'.")
+    noms = [b.get("var") for b in boucles]
+    if any(not n for n in noms) or len(set(noms)) != len(noms) or any(n in ("numero", "idx") for n in noms):
+        return None, tr("Erreur : chaque boucle doit avoir un 'var' unique (« numero » et « idx » sont réservés).",
+                        "Error: each loop needs a unique 'var' (\"numero\" and \"idx\" are reserved).")
+    try:
+        refus = tr(f"Refusé : trop de copies demandées, maximum {MAX_COPIES_GENEREES} par appel.",
+                   f"Refused: too many copies requested, maximum {MAX_COPIES_GENEREES} per call.")
+        if any(int(b.get("count", 1)) > MAX_COPIES_GENEREES for b in boucles if b.get("values") is None):
+            return None, refus          # avant de construire la liste (count=10**9 remplirait la mémoire)
+        listes = [_valeurs_boucle(b) for b in boucles]
+        combinaisons = list(product(*listes)) if listes else [()]
+        if len(combinaisons) > MAX_COPIES_GENEREES:
+            return None, refus
+        copies = []
+        for idx, combi in enumerate(combinaisons):
+            variables = dict(zip(noms, combi))
+            variables["numero"] = int(numero_depart) + idx * int(pas)
+            variables["idx"] = idx
+            copies.append({"numero": str(variables["numero"]), "remplacements": [
+                {"ancien": _rendre(str(r.get("ancien", "")), variables), "nouveau": _rendre(str(r.get("nouveau", "")), variables),
+                 "tout": r.get("tout")} for r in remplacements]})
+    except (ValueError, TypeError, SyntaxError) as e:
+        return None, tr(f"Erreur dans les boucles ou les modèles : {e}", f"Error in the loops or templates: {e}")
+    return copies, None
+
+
+def creer_depuis_modele(section: str = "", modele: str = "", copies: list = None, dry_run: bool = False, ecraser: bool = False,
+                        boucles: list = None, numero_depart: int = None, pas: int = 1, remplacements: list = None) -> str:
     """Crée des objets neufs à partir d'un XML modèle (fichier du dossier d'exports, ou objet du show « section/numéro »)
-    en y appliquant des remplacements ; chaque copie est écrite en XML puis importée à son numéro (sans Guid)."""
+    en y appliquant des remplacements ; chaque copie est écrite en XML puis importée à son numéro (sans Guid).
+    Soit `copies` écrites une à une, soit `boucles` + `numero_depart` + `remplacements` (modèles « {var} » développés ici)."""
     section = (section or "").strip().lower()
     if section not in MOTS_CLES_MA3 or section == "appearances":
         return tr(f"Erreur : section '{section}' non gérée (choix : layouts, groups, macros, sequences, presets, shapes, matricks).",
                   f"Error: section '{section}' not supported (choose: layouts, groups, macros, sequences, presets, shapes, matricks).")
-    if not copies or len(copies) > MAX_COPIES_PAR_APPEL:
-        return tr(f"Erreur : 'copies' doit contenir de 1 à {MAX_COPIES_PAR_APPEL} éléments.", f"Error: 'copies' must hold 1 to {MAX_COPIES_PAR_APPEL} items.")
+    if (copies is None) == (boucles is None):
+        return tr("Erreur : donne soit 'copies', soit 'boucles' (avec numero_depart et remplacements), pas les deux.",
+                  "Error: give either 'copies' or 'boucles' (with numero_depart and remplacements), not both.")
+    signature = json.dumps([section, modele, copies, boucles, numero_depart, pas, remplacements], sort_keys=True, default=str)
+    if boucles is not None:
+        copies, erreur = _copies_depuis_boucles(boucles, numero_depart, pas, remplacements)
+        if erreur:
+            return erreur
+    elif not copies or len(copies) > MAX_COPIES_PAR_APPEL:
+        return tr(f"Erreur : 'copies' doit contenir de 1 à {MAX_COPIES_PAR_APPEL} éléments (au-delà, utilise 'boucles').",
+                  f"Error: 'copies' must hold 1 to {MAX_COPIES_PAR_APPEL} items (beyond that, use 'boucles').")
     numeros = [str(c.get("numero", "")).strip() for c in copies]
     if any(not re.match(r"^\d+(?:\.\d+)?$", n) for n in numeros) or len(set(numeros)) != len(numeros):
         return tr("Erreur : chaque copie doit avoir un 'numero' valide et différent des autres.", "Error: each copy needs a valid 'numero', all different.")
@@ -632,7 +676,13 @@ def creer_depuis_modele(section: str = "", modele: str = "", copies: list = None
         resume.append(f"{n} : " + (" ; ".join(b.lstrip("- ") for b in bilan) or tr("copie identique", "identical copy")))
     apercu = "\n".join(resume[:10]) + (f"\n… (+{len(resume) - 10})" if len(resume) > 10 else "")
     if dry_run:
+        _APERCUS_FAITS[signature] = time.time()
         return tr(f"Aperçu (rien envoyé) : {len(fichiers)} {section} seraient créés.", f"Preview (nothing sent): {len(fichiers)} {section} would be created.") + "\n" + apercu
+    if len(fichiers) > SEUIL_APERCU_OBLIGATOIRE and time.time() - _APERCUS_FAITS.get(signature, 0) > VALIDITE_APERCU_S:
+        return tr(f"Refusé : {len(fichiers)} objets (plus de {SEUIL_APERCU_OBLIGATOIRE}). Fais d'abord le même appel avec dry_run=true, "
+                  "montre l'aperçu à l'utilisateur, puis rappelle l'outil sans dry_run une fois qu'il a confirmé.",
+                  f"Refused: {len(fichiers)} objects (more than {SEUIL_APERCU_OBLIGATOIRE}). First make the same call with dry_run=true, "
+                  "show the preview to the user, then call the tool again without dry_run once they confirm.")
     dossier = os.path.dirname(_dossier_section(section) or "")
     if not dossier or not os.path.isdir(dossier):
         return tr("Erreur : dossier du pool introuvable (réglage gma3_library).", "Error: pool folder not found (gma3_library setting).")

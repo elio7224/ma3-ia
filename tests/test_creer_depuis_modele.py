@@ -65,3 +65,32 @@ def test_rescan_avant_de_verifier_les_numeros(monkeypatch, tmp_path):
     assert faux.envoyes == []
     monkeypatch.setattr(tools, "_rafraichir_index", lambda: "Erreur : plugin muet")
     assert tools.creer_depuis_modele("sequences", "modele.xml", [_copie("106", "X")]) == "Erreur : plugin muet"
+
+
+def test_boucles_developpees_par_l_outil(monkeypatch, tmp_path):
+    faux = _preparer(monkeypatch, tmp_path)
+    r = tools.creer_depuis_modele(
+        "sequences", "modele.xml", dry_run=False, numero_depart=200,
+        boucles=[{"var": "couleur", "values": ["Rouge", "Vert", "Bleu"]}, {"var": "groupe", "start": 1, "count": 2}],
+        remplacements=[{"ancien": 'Name="Blue"', "nouveau": 'Name="G{groupe} {couleur} n{numero}"'}])
+    assert "6 sequences créé" in r and len(faux.envoyes) == 6
+    assert [c.split()[2] for c in faux.envoyes] == ["200", "201", "202", "203", "204", "205"]
+    dossier = os.path.dirname(tools._dossier_section("sequences"))
+    xml = open(os.path.join(dossier, faux.envoyes[3].split('"')[1] + ".xml"), encoding="utf-8").read()
+    assert 'Name="G2 Vert n203"' in xml          # 4e combinaison : couleur Vert, groupe 2
+
+
+def test_boucles_erreurs_et_apercu_obligatoire(monkeypatch, tmp_path):
+    faux = _preparer(monkeypatch, tmp_path)
+    rempl = [{"ancien": 'Name="Blue"', "nouveau": 'Name="N{numero}"'}]
+    assert tools.creer_depuis_modele("sequences", "modele.xml", copies=[_copie("102", "X")], boucles=[]).startswith("Erreur : donne soit")
+    assert tools.creer_depuis_modele("sequences", "modele.xml", boucles=[]).startswith("Erreur : avec 'boucles'")
+    assert tools.creer_depuis_modele("sequences", "modele.xml", numero_depart=300, remplacements=rempl,
+                                     boucles=[{"var": "numero", "values": ["a"]}]).startswith("Erreur : chaque boucle")
+    assert "maximum" in tools.creer_depuis_modele("sequences", "modele.xml", numero_depart=300, remplacements=rempl,
+                                                  boucles=[{"var": "i", "start": 1, "count": 201}])
+    gros = dict(numero_depart=300, remplacements=rempl, boucles=[{"var": "i", "start": 1, "count": 60}])
+    assert tools.creer_depuis_modele("sequences", "modele.xml", **gros).startswith("Refusé : 60 objets")
+    assert faux.envoyes == []
+    assert "Aperçu" in tools.creer_depuis_modele("sequences", "modele.xml", dry_run=True, **gros)
+    assert "60 sequences créé" in tools.creer_depuis_modele("sequences", "modele.xml", **gros) and len(faux.envoyes) == 60
