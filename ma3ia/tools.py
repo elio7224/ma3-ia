@@ -513,6 +513,7 @@ def _rafraichir_index():
     return msg if msg.startswith(("Erreur", "Error")) else None
 
 
+DELAI_IMPORT_S = 0.2   # OSC = UDP sans retour : on laisse la console avaler chaque import avant le suivant
 MAX_COPIES_PAR_APPEL = 25   # ~150 tokens par copie : au-delà la réponse dépasse MAX_TOKENS et est coupée
 _GUID = re.compile(r'\s+Guid="[^"]*"')
 
@@ -574,6 +575,7 @@ def creer_depuis_modele(section: str = "", modele: str = "", copies: list = None
             with open(os.path.join(dossier, base + ".xml"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(xml)
             ma3.send(f'Import {MOTS_CLES_MA3[section]} {n} "{base}" /Overwrite')
+            time.sleep(DELAI_IMPORT_S)
     except OSError as e:
         return tr(f"Erreur : fichier XML non écrit ({e}).", f"Error: XML file not written ({e}).")
     return tr(f"{len(fichiers)} {section} créé(s) depuis le modèle et envoyé(s) à la console (non vérifié : fais un rescan puis relis).",

@@ -18,6 +18,7 @@ class FauxMA3:
 def _preparer(monkeypatch, tmp_path):
     faux = FauxMA3()
     monkeypatch.setattr(tools, "ma3", faux)
+    monkeypatch.setattr(tools, "DELAI_IMPORT_S", 0)
     monkeypatch.setattr(tools, "sauvegarder_avant_masse", lambda: "")
     monkeypatch.setattr(tools, "INDEX_OBJETS", {"sequences": {"101": "Existante"}})
     (tmp_path / "modele.xml").write_text(XML, encoding="utf-8")
