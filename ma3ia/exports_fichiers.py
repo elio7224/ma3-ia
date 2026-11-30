@@ -56,19 +56,26 @@ def lister_exports(sous_dossier: str = "") -> str:
     return "\n".join(lignes[:MAX_LISTE]) + suite
 
 
-def lire_export(chemin: str, partie: int = 1) -> str:
+def lire_texte(chemin: str):
+    """(texte, None) du fichier du dossier d'exports, ou (None, message d'erreur)."""
     racine, err = _racine()
     if err:
-        return err
+        return None, err
     p = _dans(racine, chemin)
     if not p or not os.path.isfile(p) or os.path.splitext(p)[1].lower() not in EXTENSIONS:
-        return tr(f"Erreur : fichier introuvable, non lisible ou hors du dossier d'exports : {chemin!r}.",
-                  f"Error: file not found, unreadable or outside the exports folder: {chemin!r}.")
+        return None, tr(f"Erreur : fichier introuvable, non lisible ou hors du dossier d'exports : {chemin!r}.",
+                        f"Error: file not found, unreadable or outside the exports folder: {chemin!r}.")
     try:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            texte = f.read()
+        with open(p, encoding="utf-8-sig", errors="replace") as f:
+            return f.read(), None
     except OSError as e:
-        return tr(f"Erreur : lecture impossible ({e}).", f"Error: cannot read ({e}).")
+        return None, tr(f"Erreur : lecture impossible ({e}).", f"Error: cannot read ({e}).")
+
+
+def lire_export(chemin: str, partie: int = 1) -> str:
+    texte, err = lire_texte(chemin)
+    if err:
+        return err
     total = max(1, -(-len(texte) // TAILLE_PARTIE))
     partie = min(max(int(partie or 1), 1), total)
     morceau = texte[(partie - 1) * TAILLE_PARTIE: partie * TAILLE_PARTIE]

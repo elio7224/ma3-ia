@@ -265,7 +265,7 @@ def etat_session():
 
 # ---------------------------------------------------------------- mode validation (commandes en attente)
 
-OUTILS_ECRITURE = {"create_macro", "configure_matricks", "run_command", "generate_macros_from_template", "modifier_xml"}
+OUTILS_ECRITURE = {"create_macro", "configure_matricks", "run_command", "generate_macros_from_template", "modifier_xml", "creer_depuis_modele"}
 EN_ATTENTE = {}            # id -> {"outil", "commandes"} : préparées par l'IA, pas encore envoyées
 DELAI_ENVOI_S = 0.01
 
@@ -437,6 +437,7 @@ ANNULATIONS = {}          # ident de la requête -> threading.Event (bouton Stop
 def _executer_chat(payload: ChatPayload, annulation=None):
     """Boucle de la demande, sous forme de générateur : elle émet des événements (tour, action) au fil de l'eau
     et RENVOIE le dictionnaire final. `annulation` (threading.Event) est testée entre deux tours et entre deux outils."""
+    global INDEX_SHOW
     sauvegarder_memoire_disque(payload.messages)
     messages_nettoyes = limiter_historique(conserver_memoire_texte(payload.messages))
     for m in messages_nettoyes:
@@ -540,6 +541,9 @@ def _executer_chat(payload: ChatPayload, annulation=None):
                         res, erreur = FUNCS[b.name](**b.input), False
             except Exception as e:
                 res, erreur = f"Erreur d'exécution de l'outil : {type(e).__name__} : {e}", True
+            if b.name == "rescan" and not erreur and not str(res).startswith("Erreur"):
+                # Prochaines demandes seulement : changer `system` en cours de demande invalide les blocs « thinking » (erreur 400).
+                INDEX_SHOW = tools.INDEX_TEXTE
             logs.append(log_entry + f" ➔ {res}")
             faits.append({"name": b.name, "input": b.input, "result": res if res_brut is None else res_brut,
                           "error": erreur, "attente": ident})

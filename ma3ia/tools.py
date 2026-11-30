@@ -11,6 +11,7 @@ from itertools import product
 from ma3 import MA3
 import ma3 as osc
 from i18n import tr
+import exports_fichiers
 from reglages import BIBLIOTHEQUE_DEFAUT, dossiers_temp as _dossiers_temp
 
 ma3 = MA3()
@@ -134,6 +135,21 @@ def preparer_et_exporter_show() -> str:
         print("⚠️ " + erreur)
         return erreur
     return tr("Index régénéré par le plugin, cache Temp vidé.", "Index rebuilt by the plugin, Temp cache cleared.")
+
+
+INDEX_TEXTE = ""   # dernier texte d'index produit par rescan() (app.py le remet dans le prompt)
+
+
+def rescan() -> str:
+    """Relit le show dans la console : régénère l'index (plugin) et vide le cache Temp, comme le bouton Rescan."""
+    global INDEX_TEXTE
+    msg = preparer_et_exporter_show()
+    INDEX_TEXTE = charger_contexte_temp()
+    nb = sum(len(o) for o in INDEX_OBJETS.values())
+    if not nb:
+        return tr(f"Erreur : rescan sans résultat. {msg}", f"Error: rescan returned nothing. {msg}")
+    return tr(f"{msg} Index à jour : {nb} objets. Les objets créés ou modifiés sont maintenant lisibles avec lire_xml_temp.",
+              f"{msg} Index up to date: {nb} objects. Created or modified objects can now be read with lire_xml_temp.")
 
 
 def _cle_tri(numero: str):
@@ -468,6 +484,90 @@ def create_macro(number: int = 1, name: str = "Macro Sans Nom", lines: list[str]
     return tr(f"Macro {number} créée avec succès ({len(lines)} lignes).", f"Macro {number} created ({len(lines)} lines).")
 
 
+def _appliquer_remplacements(xml: str, remplacements: list):
+    """(xml, bilan, None) après remplacements exacts, ou (None, None, message d'erreur) : rien n'est envoyé dans ce cas."""
+    bilan = []
+    for r in remplacements:
+        ancien, nouveau = str(r.get("ancien", "")), str(r.get("nouveau", ""))
+        n = xml.count(ancien) if ancien else 0
+        if n == 0:
+            return None, None, tr(f"Erreur : « {ancien} » introuvable dans le XML (rien n'a été envoyé). Relis-le avec lire_xml_temp(chercher=…).",
+                                  f"Error: \"{ancien}\" not found in the XML (nothing sent). Read it with lire_xml_temp(chercher=…).")
+        if n > 1 and not r.get("tout"):
+            return None, None, tr(f"Erreur : « {ancien} » apparaît {n} fois ; précise le texte ou mets tout=true (rien n'a été envoyé).",
+                                  f"Error: \"{ancien}\" appears {n} times; be more specific or set tout=true (nothing sent).")
+        xml = xml.replace(ancien, nouveau)
+        bilan.append(f"- {n}x « {ancien} » -> « {nouveau} »")
+    try:
+        ET.fromstring(xml.encode("utf-8"))
+    except ET.ParseError as e:
+        return None, None, tr(f"Erreur : le XML obtenu est invalide ({e}), rien n'a été envoyé.", f"Error: resulting XML is invalid ({e}), nothing sent.")
+    return xml, bilan, None
+
+
+MAX_COPIES_PAR_APPEL = 25   # ~150 tokens par copie : au-delà la réponse dépasse MAX_TOKENS et est coupée
+_GUID = re.compile(r'\s+Guid="[^"]*"')
+
+
+def creer_depuis_modele(section: str = "", modele: str = "", copies: list = None, dry_run: bool = False, ecraser: bool = False) -> str:
+    """Crée des objets neufs à partir d'un XML modèle (fichier du dossier d'exports, ou objet du show « section/numéro »)
+    en y appliquant des remplacements ; chaque copie est écrite en XML puis importée à son numéro (sans Guid)."""
+    section = (section or "").strip().lower()
+    if section not in MOTS_CLES_MA3 or section == "appearances":
+        return tr(f"Erreur : section '{section}' non gérée (choix : layouts, groups, macros, sequences, presets, shapes, matricks).",
+                  f"Error: section '{section}' not supported (choose: layouts, groups, macros, sequences, presets, shapes, matricks).")
+    if not copies or len(copies) > MAX_COPIES_PAR_APPEL:
+        return tr(f"Erreur : 'copies' doit contenir de 1 à {MAX_COPIES_PAR_APPEL} éléments.", f"Error: 'copies' must hold 1 to {MAX_COPIES_PAR_APPEL} items.")
+    numeros = [str(c.get("numero", "")).strip() for c in copies]
+    if any(not re.match(r"^\d+(?:\.\d+)?$", n) for n in numeros) or len(set(numeros)) != len(numeros):
+        return tr("Erreur : chaque copie doit avoir un 'numero' valide et différent des autres.", "Error: each copy needs a valid 'numero', all different.")
+    index = INDEX_OBJETS.get(section, {})
+    occupes = [(n, index[n]) for n in numeros if n in index]
+    if occupes and not ecraser:
+        return tr(f"Erreur : numéros déjà utilisés dans le show : {_liste_occupees(occupes)}. Rien n'a été envoyé. "
+                  "Choisis des numéros libres (index), ou ecraser=true seulement si l'utilisateur a demandé d'écraser.",
+                  f"Error: numbers already used in the show: {_liste_occupees(occupes)}. Nothing sent. "
+                  "Pick free numbers (see the index), or ecraser=true only if the user asked to overwrite.")
+    m = re.match(r"^(\w+)/(\d+(?:\.\d+)?)$", (modele or "").strip())
+    if m and m.group(1).lower() in MOTS_CLES_MA3:      # objet du show : on l'exporte d'abord (lecture)
+        with osc.sans_capture():
+            chemin = _exporter_objet(m.group(1).lower(), m.group(2))
+        if chemin is None:
+            return tr(f"Erreur : l'export de {modele} n'a produit aucun fichier.", f"Error: exporting {modele} produced no file.")
+        with open(chemin, encoding="utf-8-sig") as f:
+            base_xml = f.read()
+    else:                                               # fichier du dossier d'exports (clé USB…)
+        base_xml, err = exports_fichiers.lire_texte(modele)
+        if err:
+            return err
+    base_xml = _GUID.sub("", base_xml)                  # sans Guid : la console en crée de nouveaux (sinon doublons)
+    fichiers, resume = [], []
+    for c, n in zip(copies, numeros):
+        xml, bilan, erreur = _appliquer_remplacements(base_xml, c.get("remplacements") or [])
+        if erreur:
+            return f"[{n}] {erreur}"
+        fichiers.append((n, xml))
+        resume.append(f"{n} : " + (" ; ".join(b.lstrip("- ") for b in bilan) or tr("copie identique", "identical copy")))
+    apercu = "\n".join(resume[:10]) + (f"\n… (+{len(resume) - 10})" if len(resume) > 10 else "")
+    if dry_run:
+        return tr(f"Aperçu (rien envoyé) : {len(fichiers)} {section} seraient créés.", f"Preview (nothing sent): {len(fichiers)} {section} would be created.") + "\n" + apercu
+    dossier = os.path.dirname(_dossier_section(section) or "")
+    if not dossier or not os.path.isdir(dossier):
+        return tr("Erreur : dossier du pool introuvable (réglage gma3_library).", "Error: pool folder not found (gma3_library setting).")
+    note = sauvegarder_avant_masse() if ecraser or len(fichiers) > 5 else ""
+    try:
+        _nettoyer_xml_anciens(dossier)
+        for n, xml in fichiers:
+            base = f"{PREFIXE_XML_MACRO}{section}_{n}_{int(time.time() * 1000)}"
+            with open(os.path.join(dossier, base + ".xml"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(xml)
+            ma3.send(f'Import {MOTS_CLES_MA3[section]} {n} "{base}" /Overwrite')
+    except OSError as e:
+        return tr(f"Erreur : fichier XML non écrit ({e}).", f"Error: XML file not written ({e}).")
+    return tr(f"{len(fichiers)} {section} créé(s) depuis le modèle et envoyé(s) à la console (non vérifié : fais un rescan puis relis).",
+              f"{len(fichiers)} {section} created from the template and sent to the console (unverified: rescan, then read back).") + f"\n{apercu}\n{note}"
+
+
 def modifier_xml(section: str = "", numero: str = "", remplacements: list = None, dry_run: bool = False) -> str:
     """Exporte l'objet, applique des remplacements de texte sur son XML brut, sauvegarde l'original, puis le réimporte."""
     section = (section or "").strip().lower()
@@ -485,22 +585,9 @@ def modifier_xml(section: str = "", numero: str = "", remplacements: list = None
         return tr(f"Erreur : l'export de {section}/{numero} n'a produit aucun fichier.", f"Error: exporting {section}/{numero} produced no file.")
     with open(chemin, encoding="utf-8-sig") as f:
         original = f.read()
-    xml, bilan = original, []
-    for r in remplacements:
-        ancien, nouveau = str(r.get("ancien", "")), str(r.get("nouveau", ""))
-        n = xml.count(ancien) if ancien else 0
-        if n == 0:
-            return tr(f"Erreur : « {ancien} » introuvable dans le XML (rien n'a été envoyé). Relis-le avec lire_xml_temp(chercher=…).",
-                      f"Error: \"{ancien}\" not found in the XML (nothing sent). Read it with lire_xml_temp(chercher=…).")
-        if n > 1 and not r.get("tout"):
-            return tr(f"Erreur : « {ancien} » apparaît {n} fois ; précise le texte ou mets tout=true (rien n'a été envoyé).",
-                      f"Error: \"{ancien}\" appears {n} times; be more specific or set tout=true (nothing sent).")
-        xml = xml.replace(ancien, nouveau)
-        bilan.append(f"- {n}x « {ancien} » -> « {nouveau} »")
-    try:
-        ET.fromstring(xml.encode("utf-8"))
-    except ET.ParseError as e:
-        return tr(f"Erreur : le XML obtenu est invalide ({e}), rien n'a été envoyé.", f"Error: resulting XML is invalid ({e}), nothing sent.")
+    xml, bilan, erreur = _appliquer_remplacements(original, remplacements)
+    if erreur:
+        return erreur
     if dry_run:
         return tr("Aperçu (rien envoyé) :", "Preview (nothing sent):") + "\n" + "\n".join(bilan)
     dossier = os.path.dirname(_dossier_section(section))
