@@ -27,7 +27,10 @@ def _racine():
 def _dans(racine: str, chemin: str):
     """Chemin absolu résolu si `chemin` (relatif à la racine) reste dans la racine, sinon None."""
     p = os.path.realpath(os.path.join(racine, chemin or ""))
-    return p if p == racine or p.startswith(racine + os.sep) else None
+    try:   # commonpath et non startswith : une racine de lecteur (E:\) finit déjà par un séparateur
+        return p if os.path.commonpath([racine, p]) == racine else None
+    except ValueError:   # autre lecteur
+        return None
 
 
 def lister_exports(sous_dossier: str = "") -> str:

@@ -34,3 +34,9 @@ def test_parties(tmp_path, monkeypatch):
     (tmp_path / "g.xml").write_text("x" * (ex.TAILLE_PARTIE + 5), encoding="utf-8")
     _regler(monkeypatch, tmp_path)
     assert "partie 2/2" in ex.lire_export("g.xml", 2)
+
+
+def test_racine_de_lecteur():
+    racine = ex.os.path.realpath(ex.os.sep)   # ex. « E:\ » : finit par un séparateur
+    assert ex._dans(racine, "dossier/sous") is not None
+    assert ex._dans(racine, "..") == racine
