@@ -3,6 +3,7 @@ from doc_ma3 import doc_grandma3
 from exports_fichiers import lire_export, lister_exports
 from tools import (
     configure_matricks,
+    creer_depuis_modele,
     create_macro,
     generate_macros_from_template,
     lire_xml_temp,
@@ -12,6 +13,48 @@ from tools import (
 )
 
 TOOLS = [
+    {
+        "name": "creer_depuis_modele",
+        "description": (
+            "Crée un ou plusieurs objets NEUFS (séquence, layout, groupe, preset, shape, MAtricks, macro) à partir d'un XML modèle, "
+            "en changeant seulement ce qui diffère (nom, groupe, preset, MAtricks…) : structure, réglages, recette et apparence restent "
+            "identiques au modèle. Le modèle est soit un fichier du dossier d'exports (chemin donné par lister_exports, ex. "
+            "'grandMA3/gma3_library/datapools/sequences/color group 1 blue.xml'), soit un objet du show ('sequences/101'). "
+            "Chaque copie = un numéro LIBRE + des remplacements de texte exacts (comme modifier_xml). Refuse les numéros déjà "
+            "utilisés (sauf ecraser=true demandé par l'utilisateur). Procédure : lire le modèle (lire_export / lire_xml_temp), "
+            "dry_run=true avec UNE copie, puis l'appel réel ; fais un rescan avant de vérifier. À préférer à Assign / Store pour "
+            "reproduire un objet existant : une recette complète, groupe + preset + MAtricks dans la même recette."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "section": {"type": "string", "description": "sequences, layouts, groups, presets, shapes, matricks ou macros"},
+                "modele": {"type": "string", "description": "Chemin d'un fichier du dossier d'exports, ou 'section/numéro' d'un objet du show"},
+                "copies": {
+                    "type": "array",
+                    "description": "Une entrée par objet à créer (200 max)",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "numero": {"type": "string", "description": "Numéro libre de destination"},
+                            "remplacements": {
+                                "type": "array",
+                                "items": {"type": "object", "properties": {
+                                    "ancien": {"type": "string", "description": "Texte exact du modèle"},
+                                    "nouveau": {"type": "string"},
+                                    "tout": {"type": "boolean", "description": "true = remplace toutes les occurrences"}},
+                                    "required": ["ancien", "nouveau"]}
+                            }
+                        },
+                        "required": ["numero"]
+                    }
+                },
+                "dry_run": {"type": "boolean"},
+                "ecraser": {"type": "boolean", "description": "true = autorise à écraser des numéros déjà présents (accord de l'utilisateur requis)"}
+            },
+            "required": ["section", "modele", "copies"]
+        }
+    },
     {
         "name": "rescan",
         "description": (
@@ -186,6 +229,7 @@ TOOLS = [
 ]
 
 FUNCS = {
+    "creer_depuis_modele": creer_depuis_modele,
     "rescan": rescan,
     "lister_exports": lister_exports,
     "lire_export": lire_export,
