@@ -1,5 +1,5 @@
 """Outils exposés au modèle : définitions (TOOLS) et fonctions (FUNCS), partagés avec app.py."""
-from doc_ma3 import doc_grandma3
+from doc_ma3 import chercher_doc, doc_grandma3
 from exports_fichiers import lire_export, lister_exports
 from lecons import retenir_lecon
 from tools import (
@@ -14,6 +14,17 @@ from tools import (
 )
 
 TOOLS = [
+    {
+        "name": "chercher_doc",
+        "description": (
+            "Cherche dans TOUT le manuel officiel grandMA3 2.5 (concepts, fenêtres, recettes, cues, imports, plugins, MAtricks…), "
+            "pas seulement les mots-clés. Renvoie les pages les plus pertinentes (nom, titre, début) ; lis ensuite la bonne avec "
+            "doc_grandma3. À utiliser AVANT de répondre ou d'agir sur une notion dont tu n'es pas sûr à 100 %. Requête courte, "
+            "de préférence en anglais (le manuel est en anglais) : « recipe cue », « import sequence »."
+        ),
+        "input_schema": {"type": "object", "properties": {"requete": {"type": "string", "description": "Mots à chercher, ex : recipe cue"}},
+                         "required": ["requete"]}
+    },
     {
         "name": "retenir_lecon",
         "description": (
@@ -109,11 +120,14 @@ TOOLS = [
             "Consulte la page du manuel officiel grandMA3 pour un mot-clé (syntaxe, options, exemples). "
             "À utiliser quand tu n'es pas sûr d'une commande AVANT de l'envoyer, ou pour expliquer un mot-clé. "
             "Exemples : 'Store', 'Assign', 'Go+', 'MAtricks', 'SetUserVariable'. "
-            "'syntaxe' = règles générales, 'options' = liste des options (/Merge, /NoConfirmation…)."
+            "'syntaxe' = règles générales, 'options' = liste des options (/Merge, /NoConfirmation…). "
+            "Accepte aussi un nom de page du manuel donné par chercher_doc (ex : 'recipes'). "
+            "Une page longue est découpée : lis la suite avec 'partie'."
         ),
         "input_schema": {
             "type": "object",
-            "properties": {"mot_cle": {"type": "string", "description": "Mot-clé grandMA3, ex : Store"}},
+            "properties": {"mot_cle": {"type": "string", "description": "Mot-clé grandMA3 (ex : Store) ou nom de page (ex : recipes)"},
+                           "partie": {"type": "integer", "description": "Numéro de partie (défaut 1)"}},
             "required": ["mot_cle"]
         }
     },
@@ -241,6 +255,7 @@ TOOLS = [
 ]
 
 FUNCS = {
+    "chercher_doc": chercher_doc,
     "retenir_lecon": retenir_lecon,
     "creer_depuis_modele": creer_depuis_modele,
     "rescan": rescan,

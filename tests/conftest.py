@@ -20,6 +20,17 @@ def config_isolee(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def sans_internet_pour_le_manuel(monkeypatch):
+    """Les tests ne téléchargent jamais le vrai manuel (les tests du manuel remplacent ces fonctions)."""
+    import doc_ma3
+
+    def interdit(*a, **k):
+        raise OSError("réseau coupé en test")
+    monkeypatch.setattr(doc_ma3, "_telecharger", interdit)
+    monkeypatch.setattr(doc_ma3, "_telecharger_site", interdit)
+
+
+@pytest.fixture(autouse=True)
 def sans_rescan(monkeypatch):
     """Pas de console en test : l'index reste celui que le test a posé."""
     import tools
