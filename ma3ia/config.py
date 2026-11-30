@@ -80,18 +80,8 @@ def texte_fixe() -> str:
 
 
 def texte_systeme(index) -> str:
-    """Prompt complet en un seul texte (version terminal agent.py)."""
+    """Prompt complet en un seul texte (règles + mémo + index)."""
     return texte_fixe() + "\n\n" + PROMPT_INDEX.format(index=index)
-
-
-def lire_cle_api() -> str:
-    """Clé courante (coffre Windows, ANTHROPIC_API_KEY ou ancien cle_api.txt) ; quitte si absente (usage CLI)."""
-    from reglages import trouver_cle
-    cle, _source = trouver_cle()
-    if not cle:
-        sys.exit("Aucune clé API : enregistre-la dans les Réglages de l'application, "
-                 "ou définis ANTHROPIC_API_KEY (ou crée cle_api.txt).")
-    return cle
 
 
 def choisir_modele(cle):
