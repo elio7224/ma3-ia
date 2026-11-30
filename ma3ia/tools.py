@@ -136,6 +136,21 @@ def preparer_et_exporter_show() -> str:
     return tr("Index régénéré par le plugin, cache Temp vidé.", "Index rebuilt by the plugin, Temp cache cleared.")
 
 
+INDEX_TEXTE = ""   # dernier texte d'index produit par rescan() (app.py le remet dans le prompt)
+
+
+def rescan() -> str:
+    """Relit le show dans la console : régénère l'index (plugin) et vide le cache Temp, comme le bouton Rescan."""
+    global INDEX_TEXTE
+    msg = preparer_et_exporter_show()
+    INDEX_TEXTE = charger_contexte_temp()
+    nb = sum(len(o) for o in INDEX_OBJETS.values())
+    if not nb:
+        return tr(f"Erreur : rescan sans résultat. {msg}", f"Error: rescan returned nothing. {msg}")
+    return tr(f"{msg} Index à jour : {nb} objets. Les objets créés ou modifiés sont maintenant lisibles avec lire_xml_temp.",
+              f"{msg} Index up to date: {nb} objects. Created or modified objects can now be read with lire_xml_temp.")
+
+
 def _cle_tri(numero: str):
     try:
         return tuple(int(x) for x in numero.split("."))

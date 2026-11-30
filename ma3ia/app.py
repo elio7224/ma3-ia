@@ -437,6 +437,7 @@ ANNULATIONS = {}          # ident de la requête -> threading.Event (bouton Stop
 def _executer_chat(payload: ChatPayload, annulation=None):
     """Boucle de la demande, sous forme de générateur : elle émet des événements (tour, action) au fil de l'eau
     et RENVOIE le dictionnaire final. `annulation` (threading.Event) est testée entre deux tours et entre deux outils."""
+    global INDEX_SHOW
     sauvegarder_memoire_disque(payload.messages)
     messages_nettoyes = limiter_historique(conserver_memoire_texte(payload.messages))
     for m in messages_nettoyes:
@@ -540,6 +541,9 @@ def _executer_chat(payload: ChatPayload, annulation=None):
                         res, erreur = FUNCS[b.name](**b.input), False
             except Exception as e:
                 res, erreur = f"Erreur d'exécution de l'outil : {type(e).__name__} : {e}", True
+            if b.name == "rescan" and not erreur and not str(res).startswith("Erreur"):
+                INDEX_SHOW = tools.INDEX_TEXTE      # les tours suivants (et les prochaines demandes) voient l'index à jour
+                system = bloc_systeme(INDEX_SHOW)
             logs.append(log_entry + f" ➔ {res}")
             faits.append({"name": b.name, "input": b.input, "result": res if res_brut is None else res_brut,
                           "error": erreur, "attente": ident})

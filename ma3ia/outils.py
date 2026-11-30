@@ -7,10 +7,21 @@ from tools import (
     generate_macros_from_template,
     lire_xml_temp,
     modifier_xml,
+    rescan,
     run_command,
 )
 
 TOOLS = [
+    {
+        "name": "rescan",
+        "description": (
+            "Relit le show dans la console (comme le bouton Rescan) : met à jour l'index et vide le cache. "
+            "À appeler APRÈS avoir créé ou modifié des objets (macro, layout, séquence, modifier_xml…) et AVANT de les relire "
+            "avec lire_xml_temp pour vérifier, sinon l'index et les exports sont périmés. Prend quelques secondes. "
+            "Inutile avant une simple lecture d'un objet déjà présent dans l'index."
+        ),
+        "input_schema": {"type": "object", "properties": {}}
+    },
     {
         "name": "lister_exports",
         "description": (
@@ -175,6 +186,7 @@ TOOLS = [
 ]
 
 FUNCS = {
+    "rescan": rescan,
     "lister_exports": lister_exports,
     "lire_export": lire_export,
     "doc_grandma3": doc_grandma3,
