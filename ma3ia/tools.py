@@ -183,6 +183,37 @@ def _texte_explorateur(d: dict) -> str:
     return texte[:TAILLE_MAX_EXPLORATEUR] + (tr("\n… [coupé]", "\n… [cut]") if len(texte) > TAILLE_MAX_EXPLORATEUR else "")
 
 
+def _demander_au_plugin(argument: str, nom_fichier: str, version_requise: int, ce_qui_manque: str):
+    """Envoie `Plugin "AI_Index" "<argument>|<fichier>"` et attend le JSON écrit par la console.
+    Renvoie (dict, None) ou (None, message d'erreur). Lecture seule : part même en mode validation."""
+    if VERSION_PLUGIN_CONSOLE is not None and VERSION_PLUGIN_CONSOLE < version_requise:
+        return None, tr(f"Erreur : le plugin AI_Index de la console est trop ancien (version {VERSION_PLUGIN_CONSOLE}, il faut la {version_requise}). "
+                        "L'utilisateur doit le mettre à jour dans ⚙ Réglages.",
+                        f"Error: the console's AI_Index plugin is too old (version {VERSION_PLUGIN_CONSOLE}, version {version_requise} needed). "
+                        "The user must update it in ⚙ Settings.")
+    sortie = os.path.join(os.path.dirname(_fichier_index()), nom_fichier)
+    try:
+        if os.path.exists(sortie):
+            os.remove(sortie)
+    except OSError as e:
+        return None, tr(f"Erreur : ancien fichier non supprimé ({e}).", f"Error: old file not deleted ({e}).")
+    with osc.sans_capture():
+        ma3.send(f'Plugin "{PLUGIN_NOM}" "{argument}|{sortie.replace(os.sep, "/")}"')
+    debut = time.time()
+    while time.time() - debut < DELAI_MAX_PLUGIN:
+        if os.path.exists(sortie):
+            try:
+                with open(sortie, encoding="utf-8-sig", errors="replace") as f:
+                    return json.load(f), None
+            except (ValueError, OSError):
+                pass            # fichier en cours d'écriture : on réessaie
+        time.sleep(0.25)
+    return None, tr(f"Erreur : pas de réponse du plugin en {DELAI_MAX_PLUGIN} s. Vérifie que la console est allumée, que le plugin AI_Index est "
+                    f"installé en version {version_requise} (⚙ Réglages) et que {ce_qui_manque}.",
+                    f"Error: no answer from the plugin within {DELAI_MAX_PLUGIN} s. Check that the console is on, that the AI_Index plugin is "
+                    f"installed in version {version_requise} (⚙ Settings) and that {ce_qui_manque}.")
+
+
 def explorer_objet(chemin: str = "", profondeur: int = 2) -> str:
     """Demande au plugin AI_Index (version 3+) de décrire un objet du show : propriétés, enfants, références. Lecture seule."""
     chemin = (chemin or "").strip().strip("/")
@@ -193,32 +224,36 @@ def explorer_objet(chemin: str = "", profondeur: int = 2) -> str:
         prof = min(max(int(profondeur if profondeur is not None else 2), 0), 4)
     except (TypeError, ValueError):
         prof = 2
-    if VERSION_PLUGIN_CONSOLE is not None and VERSION_PLUGIN_CONSOLE < VERSION_PLUGIN_EXPLORATEUR:
-        return tr(f"Erreur : le plugin AI_Index de la console est trop ancien (version {VERSION_PLUGIN_CONSOLE}, il faut la {VERSION_PLUGIN_EXPLORATEUR}). "
-                  "L'utilisateur doit le mettre à jour dans ⚙ Réglages.",
-                  f"Error: the console's AI_Index plugin is too old (version {VERSION_PLUGIN_CONSOLE}, version {VERSION_PLUGIN_EXPLORATEUR} needed). "
-                  "The user must update it in ⚙ Settings.")
-    sortie = os.path.join(os.path.dirname(_fichier_index()), FICHIER_EXPLORATEUR)
+    d, erreur = _demander_au_plugin(f"explorer|{chemin}|{prof}", FICHIER_EXPLORATEUR, VERSION_PLUGIN_EXPLORATEUR, tr("le chemin existe", "the path exists"))
+    return erreur or _texte_explorateur(d)
+
+
+VERSION_PLUGIN_EXECUTEUR = 4        # le mode « executeur » du plugin date de la version 4
+FICHIER_EXECUTEUR = "ai_executeur.json"
+
+
+def etat_executeur(numero: int = 0) -> str:
+    """État d'un exécuteur de la page sélectionnée (GetExecutor) + dernière cue activée de la séquence sélectionnée
+    (GetCurrentCue). Lecture seule, par le plugin AI_Index 4+ : c'est un retour réel de la console (pas de l'OSC)."""
     try:
-        if os.path.exists(sortie):
-            os.remove(sortie)
-    except OSError as e:
-        return tr(f"Erreur : ancien fichier non supprimé ({e}).", f"Error: old file not deleted ({e}).")
-    with osc.sans_capture():       # lecture : part même en mode validation
-        ma3.send(f'Plugin "{PLUGIN_NOM}" "explorer|{chemin}|{prof}|{sortie.replace(os.sep, "/")}"')
-    debut = time.time()
-    while time.time() - debut < DELAI_MAX_PLUGIN:
-        if os.path.exists(sortie):
-            try:
-                with open(sortie, encoding="utf-8-sig", errors="replace") as f:
-                    return _texte_explorateur(json.load(f))
-            except (ValueError, OSError):
-                pass            # fichier en cours d'écriture : on réessaie
-        time.sleep(0.25)
-    return tr(f"Erreur : pas de réponse du plugin en {DELAI_MAX_PLUGIN} s. Vérifie que la console est allumée, que le plugin AI_Index est "
-              f"installé en version {VERSION_PLUGIN_EXPLORATEUR} (⚙ Réglages) et que le chemin existe.",
-              f"Error: no answer from the plugin within {DELAI_MAX_PLUGIN} s. Check that the console is on, that the AI_Index plugin is "
-              f"installed in version {VERSION_PLUGIN_EXPLORATEUR} (⚙ Settings) and that the path exists.")
+        n = int(numero)
+        if n < 1 or n > 9999:
+            raise ValueError
+    except (TypeError, ValueError):
+        return tr("Erreur : numero d'exécuteur invalide (entier de 1 à 9999, ex. 201).", "Error: invalid executor number (integer 1 to 9999, e.g. 201).")
+    d, erreur = _demander_au_plugin(f"executeur|{n}", FICHIER_EXECUTEUR, VERSION_PLUGIN_EXECUTEUR, tr("l'exécuteur est assigné", "the executor is assigned"))
+    if erreur:
+        return erreur
+    if "erreur" in d:
+        return tr(f"Erreur : {d['erreur']}.", f"Error: {d['erreur']}.")
+    texte = _texte_explorateur(d)
+    for cle, adr, titre in (("page", "adresse_page", tr("Page sélectionnée", "Selected page")),
+                            ("cue_selectionnee", "adresse_cue", tr("Dernière cue activée de la séquence SÉLECTIONNÉE (pas forcément celle de cet exécuteur)",
+                                                                    "Last activated cue of the SELECTED sequence (not necessarily this executor's)"))):
+        if d.get(cle):
+            texte += f"\n\n{titre} :\n" + _texte_explorateur({"chemin": cle, "adresse": d.get(adr, ""), "arbre": d[cle]}).split("\n", 1)[1]
+    return texte + "\n\n" + tr("(Propriétés telles que la console les donne : lis-les, ne suppose pas lesquelles indiquent « en cours ».)",
+                                   "(Properties exactly as the console reports them: read them, do not assume which ones mean \"running\".)")
 
 
 def _cle_tri(numero: str):

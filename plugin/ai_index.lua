@@ -1,5 +1,5 @@
 -- VERSION_PLUGIN : à augmenter à chaque changement de ce fichier (l'app propose alors la mise à jour).
-local VERSION_PLUGIN = 3
+local VERSION_PLUGIN = 4
 
 return function(display_handle, chemin)
     local FICHIER_PAR_DEFAUT = "C:/ProgramData/MALightingTechnology/gma3_library/ai_index.json"
@@ -207,6 +207,17 @@ return function(display_handle, chemin)
         return courant, nil
     end
 
+    local function ecrire_fichier(sortie, contenu)
+        local ok_io, fichier, erreur = pcall(io.open, sortie, "w")
+        if not ok_io or not fichier then
+            ErrPrintf("%s", "AI_Index : impossible d'ecrire " .. tostring(sortie) .. " : " .. tostring(fichier or erreur))
+            return false
+        end
+        fichier:write(contenu)
+        fichier:close()
+        return true
+    end
+
     local function explorer(racine, parametres)
         local chemin_objet, prof, sortie = string.match(parametres, "^([^|]*)|([^|]*)|(.*)$")
         if chemin_objet == nil or sortie == nil or sortie == "" then
@@ -229,16 +240,57 @@ return function(display_handle, chemin)
                 .. ',"dependances":' .. json_adresses(function(o) return GetDependencies(o) end, cible)
                 .. ',"arbre":' .. arbre .. '}'
         end
-        local ok_io, fichier, erreur = pcall(io.open, sortie, "w")
-        if not ok_io or not fichier then
-            ErrPrintf("%s", "AI_Index : impossible d'ecrire " .. tostring(sortie) .. " : " .. tostring(fichier or erreur))
+        if ecrire_fichier(sortie, contenu) then
+            Printf("%s", "AI_Index : explorer " .. chemin_objet .. " -> " .. sortie .. " (" .. compte.noeuds .. " noeuds)")
+        end
+    end
+
+    -- ===== Mode exécuteur (plugin 4) : arg = "executeur|<numéro>|<fichier>"
+    -- Décrit l'exécuteur <numéro> de la page sélectionnée (GetExecutor) : ses propriétés, la page, et la dernière cue
+    -- activée de la séquence sélectionnée (GetCurrentCue). Les propriétés sont listées telles que la console les donne
+    -- (le manuel ne nomme pas celle qui indique « séquence assignée » ou « en cours ») : c'est à lire, pas à supposer.
+    local function etat_executeur(parametres)
+        local num, sortie = string.match(parametres, "^([^|]*)|(.*)$")
+        local n = tonumber(num)
+        if n == nil or sortie == nil or sortie == "" then
+            ErrPrintf("%s", "AI_Index : executeur|<numero>|<fichier> attendu")
             return
         end
-        fichier:write(contenu)
-        fichier:close()
-        Printf("%s", "AI_Index : explorer " .. chemin_objet .. " -> " .. sortie .. " (" .. compte.noeuds .. " noeuds)")
+        n = math.tointeger(n) or n
+        local ok, ex, page = pcall(GetExecutor, n)
+        local contenu
+        if not ok or ex == nil then
+            contenu = '{"erreur":"aucun objet sur l\'executeur ' .. echapper(tostring(n)) .. ' de la page selectionnee"}'
+        else
+            compte.noeuds = 0
+            compte.tronque = false
+            local arbre = json_noeud(ex, 0, 0)
+            local json_page, adr_page = "null", ""
+            if page ~= nil then
+                json_page = json_noeud(page, 0, 0)
+                adr_page = adresse_de(page) or ""
+            end
+            local json_cue, adr_cue = "null", ""
+            local ok_c, cue = pcall(GetCurrentCue)
+            if ok_c and cue ~= nil then
+                json_cue = json_noeud(cue, 0, 0)
+                adr_cue = adresse_de(cue) or ""
+            end
+            contenu = '{"chemin":"Executor ' .. echapper(tostring(n)) .. '","adresse":"' .. echapper(adresse_de(ex) or "")
+                .. '","tronque":false,"references":[],"dependances":[],"arbre":' .. arbre
+                .. ',"page":' .. json_page .. ',"adresse_page":"' .. echapper(adr_page)
+                .. '","cue_selectionnee":' .. json_cue .. ',"adresse_cue":"' .. echapper(adr_cue) .. '"}'
+        end
+        if ecrire_fichier(sortie, contenu) then
+            Printf("%s", "AI_Index : executeur " .. tostring(n) .. " -> " .. sortie)
+        end
     end
     -- ===== fin du mode explorateur
+
+    if type(chemin) == "string" and string.sub(chemin, 1, 10) == "executeur|" then
+        etat_executeur(string.sub(chemin, 11))
+        return
+    end
 
     local ok_dp, dp = pcall(DataPool)
     if not ok_dp or dp == nil then

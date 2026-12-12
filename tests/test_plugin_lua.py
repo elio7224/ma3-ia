@@ -41,6 +41,7 @@ function ErrPrintf(f, ...) ERREURS[#ERREURS + 1] = string.format(f, ...) end
 function GetReferences(o) if o == g1 then return { seq } end return {} end
 function GetDependencies(o) return {} end
 SORTIE, ERREURS = {}, {}
+FAUX_OBJ = obj
 """
 
 
@@ -80,3 +81,37 @@ def test_explorer_profondeur_zero_et_introuvable(lua, tmp_path):
     assert json.loads(sortie.read_text(encoding="utf-8"))["arbre"]["enfants"] == []
     plugin(None, f"explorer|Groups/99|2|{sortie}".replace("\\", "/"))
     assert "introuvable" in json.loads(sortie.read_text(encoding="utf-8"))["erreur"]
+
+
+def test_executeur_assigne(lua, tmp_path):
+    rt, plugin = lua
+    rt.execute("""
+        local obj = FAUX_OBJ
+        local ex = obj("Exec 201", 201, "Executor", { Name = "Exec 201", Sequence = "Seq 116" })
+        local page = obj("Page 1", 1, "ExecPage", { Name = "Page 1" })
+        local cue = obj("Cue 3", 3, "Cue", { Name = "Cue 3" })
+        function GetExecutor(n) if n == 201 then return ex, page end return nil end
+        function GetCurrentCue() return cue end
+    """)
+    sortie = tmp_path / "ai_executeur.json"
+    plugin(None, f"executeur|201|{sortie}".replace("\\", "/"))
+    d = json.loads(sortie.read_text(encoding="utf-8"))
+    assert d["chemin"] == "Executor 201" and d["arbre"]["proprietes"]["Sequence"] == "Seq 116"
+    assert d["page"]["nom"] == "Page 1" and d["cue_selectionnee"]["nom"] == "Cue 3"
+    assert d["adresse_page"] == "Fausse.Page 1"
+
+
+def test_executeur_vide_ou_sans_cue(lua, tmp_path):
+    rt, plugin = lua
+    rt.execute("""
+        local obj = FAUX_OBJ
+        local ex = obj("Exec 5", 5, "Executor", {})
+        function GetExecutor(n) if n == 5 then return ex, nil end return nil end
+        function GetCurrentCue() error("pas de séquence sélectionnée") end
+    """)
+    sortie = tmp_path / "x.json"
+    plugin(None, f"executeur|99|{sortie}".replace("\\", "/"))
+    assert "aucun objet" in json.loads(sortie.read_text(encoding="utf-8"))["erreur"]
+    plugin(None, f"executeur|5|{sortie}".replace("\\", "/"))
+    d = json.loads(sortie.read_text(encoding="utf-8"))
+    assert d["page"] is None and d["cue_selectionnee"] is None
