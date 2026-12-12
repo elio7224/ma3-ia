@@ -279,6 +279,50 @@ def charger_contexte_temp() -> str:
     return texte
 
 
+MAX_LIGNES_INDEX = 200
+
+
+def lister_index(section: str = "", filtre: str = "") -> str:
+    """Lit l'index du show déjà chargé (aucune commande envoyée à la console) : numéros, noms, premiers numéros libres.
+    Sert au serveur MCP, où l'index n'est pas injecté dans le prompt comme dans l'app."""
+    if not INDEX_OBJETS:
+        charger_contexte_temp()
+    if not INDEX_OBJETS:
+        return tr("Erreur : index indisponible. Appelle rescan (console allumée, plugin AI_Index installé).",
+                  "Error: index unavailable. Call rescan (console on, AI_Index plugin installed).")
+    section = (section or "").strip().lower()
+    if section:
+        trouvee = _section_depuis(section, list(MOTS_CLES_MA3))
+        if not trouvee:
+            return tr(f"Erreur : section '{section}' inconnue (choix : {', '.join(MOTS_CLES_MA3)}).",
+                      f"Error: unknown section '{section}' (choose: {', '.join(MOTS_CLES_MA3)}).")
+        sections = [trouvee]
+    else:
+        sections = list(MOTS_CLES_MA3)
+    filtre = (filtre or "").strip().lower()
+    sortie = []
+    for s in sections:
+        objets = INDEX_OBJETS.get(s, {})
+        numeros = [n for n in sorted(objets, key=_cle_tri) if filtre in objets[n].lower() or filtre == n]
+        titre = f"{s} ({len(objets)} " + tr("objets", "objects") + (f", {len(numeros)} " + tr("correspondent", "match") if filtre else "") + ")"
+        if not section:                  # vue d'ensemble : seulement les effectifs, pour rester court
+            sortie.append(titre)
+            continue
+        lignes = [f'{n}="{objets[n]}"' for n in numeros[:MAX_LIGNES_INDEX]]
+        if len(numeros) > MAX_LIGNES_INDEX:
+            lignes.append(tr(f"… +{len(numeros) - MAX_LIGNES_INDEX} autres : précise 'filtre'", f"… +{len(numeros) - MAX_LIGNES_INDEX} more: narrow 'filtre'"))
+        libres, n = [], 1
+        while s != "presets" and len(libres) < 10 and n < 100000:     # presets = type.numéro : pas de « libre » simple
+            if str(n) not in objets:
+                libres.append(str(n))
+            n += 1
+        sortie.append(titre + " :\n" + (" | ".join(lignes) if lignes else tr("(aucun)", "(none)"))
+                      + (("\n" + tr("Premiers numéros entiers libres : ", "First free whole numbers: ") + ", ".join(libres)) if libres else ""))
+    if not section:
+        sortie.append(tr("Donne 'section' (et 'filtre') pour lister les objets.", "Give 'section' (and 'filtre') to list the objects."))
+    return "\n".join(sortie)
+
+
 def _section_depuis(txt: str, sections):
     t = txt.strip().lower()
     for s in sections:
@@ -1003,34 +1047,3 @@ def generate_macros_from_template(start_macro: int = 1, name_template: str = "Ma
             if delai and not osc.en_capture():
                 time.sleep(delai)
     return f"{note}\n" + tr(f"Succès : {total} macros envoyées, numéros {premier} à {dernier}.", f"Done: {total} macros sent, numbers {premier} to {dernier}.")
-
-
-def nettoyer_macros_existantes(start_macro: int, end_macro: int) -> str:
-    nettoyees = 0
-    for num in range(start_macro, end_macro + 1):
-        key = str(num)
-        if key not in INDEX_OBJETS.get("macros", {}):
-            continue
-        nom = INDEX_OBJETS["macros"][key]
-        
-        chemin = _exporter_objet("macros", str(num))
-        if not chemin or not os.path.exists(chemin):
-            continue
-            
-        try:
-            with open(chemin, encoding="utf-8", errors="ignore") as f:
-                contenu = f.read()
-                
-            matchs = re.findall(r'(?:Command|command)="([^"]*)"', contenu)
-            lignes_valides = [unescape(m, {"&quot;": '"', "&apos;": "'"}) for m in matchs if m.strip()]   # le XML écrit " en &quot;
-            
-            if lignes_valides:
-                resultat = create_macro(num, nom, lignes_valides)
-                if resultat.startswith(("Erreur", "Error")):
-                    print(f"Macro {num} ignorée : {resultat}")
-                    continue
-                nettoyees += 1
-        except Exception as e:
-            print(f"Erreur nettoyage macro {num} : {e}")
-            
-    return tr(f"Succès : {nettoyees} macros nettoyées.", f"Done: {nettoyees} macros cleaned.")

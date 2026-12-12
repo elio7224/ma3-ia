@@ -214,7 +214,7 @@ TOOLS = [
     },
     {
         "name": "create_macro",
-        "description": "Crée une macro grandMA3 unitaire (Full Access).",
+        "description": "Crée UNE macro grandMA3 (numéro, nom, lignes de commande) en l'important par XML. Pour plusieurs macros, utilise generate_macros_from_template.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -249,7 +249,7 @@ TOOLS = [
     },
     {
         "name": "run_command",
-        "description": "Envoie N'IMPORTE QUELLE commande grandMA3 directe (Full Access).",
+        "description": "Envoie une ligne de commande grandMA3 telle qu'on la taperait sur la console (sans retour : OSC est à sens unique).",
         "input_schema": {
             "type": "object",
             "properties": {"cmd": {"type": "string"}},
