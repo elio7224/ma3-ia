@@ -247,13 +247,39 @@ def etat_executeur(numero: int = 0) -> str:
     if "erreur" in d:
         return tr(f"Erreur : {d['erreur']}.", f"Error: {d['erreur']}.")
     texte = _texte_explorateur(d)
-    for cle, adr, titre in (("page", "adresse_page", tr("Page sélectionnée", "Selected page")),
-                            ("cue_selectionnee", "adresse_cue", tr("Dernière cue activée de la séquence SÉLECTIONNÉE (pas forcément celle de cet exécuteur)",
-                                                                    "Last activated cue of the SELECTED sequence (not necessarily this executor's)"))):
-        if d.get(cle):
-            texte += f"\n\n{titre} :\n" + _texte_explorateur({"chemin": cle, "adresse": d.get(adr, ""), "arbre": d[cle]}).split("\n", 1)[1]
-    return texte + "\n\n" + tr("(Propriétés telles que la console les donne : lis-les, ne suppose pas lesquelles indiquent « en cours ».)",
-                                   "(Properties exactly as the console reports them: read them, do not assume which ones mean \"running\".)")
+    return texte + "\n\n" + _etat_sequence_de(d.get("arbre", {}).get("proprietes", {}).get("OBJECT", ""))
+
+
+_OBJET_SEQUENCE = re.compile(r"^Sequence\s+'(.+)'$")
+
+
+def _etat_sequence_de(objet: str) -> str:
+    """Lit la séquence assignée à l'exécuteur (propriété OBJECT, ex. « Sequence 'Group 1' ») et dit si elle tourne.
+    Observé sur la console (2.5) : CUENO / CUENAME sont présents quand la séquence tourne et disparaissent après un Off ;
+    TRIGGER dit ce qui l'a lancée. CURRENTCUE reste présent à l'arrêt : ce n'est pas un indicateur d'état."""
+    m = _OBJET_SEQUENCE.match(str(objet or "").strip())
+    if not m:
+        return tr(f"Pas de séquence assignée (OBJECT = « {objet or 'vide'} ») : état de lecture non applicable.",
+                  f"No sequence assigned (OBJECT = \"{objet or 'empty'}\"): playback state not applicable.")
+    nom = m.group(1)
+    if not INDEX_OBJETS:
+        charger_contexte_temp()
+    candidats = [n for n, nm in INDEX_OBJETS.get("sequences", {}).items() if nm.lower() == nom.lower()]
+    if len(candidats) != 1:
+        return tr(f"Séquence « {nom} » : " + ("introuvable dans l'index (rescan ?)" if not candidats else f"plusieurs séquences portent ce nom ({', '.join(candidats)}) : "
+                  "lis-les avec explorer_objet(Sequences/<n°>)"), f"Sequence \"{nom}\": " + ("not found in the index (rescan?)" if not candidats else
+                  f"several sequences share this name ({', '.join(candidats)}): read them with explorer_objet(Sequences/<no>)"))
+    no = candidats[0]
+    d, erreur = _demander_au_plugin(f"explorer|Sequences/{no}|0", FICHIER_EXPLORATEUR, VERSION_PLUGIN_EXPLORATEUR, tr("la séquence existe", "the sequence exists"))
+    if erreur:
+        return erreur
+    props = (d.get("arbre") or {}).get("proprietes", {})
+    entete = tr(f"Séquence « {nom} » (n°{no}) : ", f"Sequence \"{nom}\" (no. {no}): ")
+    if props.get("CUENO"):
+        lancee = f", {tr('lancée par', 'started by')} {props['TRIGGER']}" if props.get("TRIGGER") else ""
+        return entete + tr(f"EN COURS (cue {props['CUENO']} {props.get('CUENAME', '')}{lancee})", f"RUNNING (cue {props['CUENO']} {props.get('CUENAME', '')}{lancee})")
+    return entete + tr("ARRÊTÉE (pas de CUENO). Déduit de l'observation : CUENO n'existe que pendant l'exécution.",
+                       "STOPPED (no CUENO). Inferred from observation: CUENO only exists while running.")
 
 
 def _cle_tri(numero: str):
