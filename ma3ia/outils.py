@@ -62,9 +62,15 @@ TOOLS = [
             "en changeant seulement ce qui diffère (nom, groupe, preset, MAtricks…) : structure, réglages, recette et apparence restent "
             "identiques au modèle. Le modèle est soit un fichier du dossier d'exports (chemin donné par lister_exports, ex. "
             "'grandMA3/gma3_library/datapools/sequences/color group 1 blue.xml'), soit un objet du show ('sequences/101'). "
+            "Deux façons : 'copies' (une entrée par objet, 25 max) OU, pour beaucoup d'objets, 'boucles' + 'numero_depart' + "
+            "'remplacements' : tu décris UNE fois les remplacements avec des variables {var} et l'outil développe toutes les "
+            "combinaisons (200 max, sans que tu écrives chaque copie). Variables : celles des boucles, {numero} (numero_depart + "
+            "idx*pas) et {idx}. Exemple, 8 groupes x 3 couleurs : boucles=[{var:'couleur', values:['Red','Green','Blue']}, "
+            "{var:'groupe', start:1, count:8}], remplacements=[{ancien:'Color Group 1 Blue', nouveau:'Color Group {groupe} {couleur}'}]. "
             "Chaque copie = un numéro LIBRE + des remplacements de texte exacts (comme modifier_xml). Refuse les numéros déjà "
             "utilisés (sauf ecraser=true demandé par l'utilisateur). Procédure : lire le modèle (lire_export / lire_xml_temp), "
-            "dry_run=true avec UNE copie, puis l'appel réel ; fais un rescan avant de vérifier. À préférer à Assign / Store pour "
+            "dry_run=true avec UNE copie, puis l'appel réel ; fais un rescan avant de vérifier. Fais UN SEUL appel de cet outil par réponse (un lot ou une couleur à la fois) : plusieurs appels longs en parallèle "
+            "dépassent la longueur maximale et la réponse est coupée. À préférer à Assign / Store pour "
             "reproduire un objet existant : une recette complète, groupe + preset + MAtricks dans la même recette."
         ),
         "input_schema": {
@@ -91,10 +97,28 @@ TOOLS = [
                         "required": ["numero"]
                     }
                 },
+                "boucles": {
+                    "type": "array",
+                    "description": "Variables à faire varier (produit de toutes les combinaisons, la 1re boucle est la plus lente)",
+                    "items": {"type": "object", "properties": {
+                        "var": {"type": "string"},
+                        "values": {"type": "array", "items": {"type": "string"}},
+                        "start": {"type": "integer"}, "count": {"type": "integer"}, "step": {"type": "integer"}},
+                        "required": ["var"]}
+                },
+                "numero_depart": {"type": "integer", "description": "Avec boucles : numéro de la 1re copie"},
+                "pas": {"type": "integer", "description": "Avec boucles : écart entre deux numéros (défaut 1)"},
+                "remplacements": {
+                    "type": "array",
+                    "description": "Avec boucles : remplacements communs à toutes les copies, avec des {variables}",
+                    "items": {"type": "object", "properties": {
+                        "ancien": {"type": "string"}, "nouveau": {"type": "string"}, "tout": {"type": "boolean"}},
+                        "required": ["ancien", "nouveau"]}
+                },
                 "dry_run": {"type": "boolean"},
                 "ecraser": {"type": "boolean", "description": "true = autorise à écraser des numéros déjà présents (accord de l'utilisateur requis)"}
             },
-            "required": ["section", "modele", "copies"]
+            "required": ["section", "modele"]
         }
     },
     {

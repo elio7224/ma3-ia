@@ -466,6 +466,10 @@ def sync_show():
     return {"status": "success" if any(counts.values()) else "warning", "message": msg, "counts": counts}
 
 
+MAX_REPRISES_COUPURE = 2
+CONSIGNE_REPONSE_COUPEE = ("⚠️ Ta dernière réponse a été COUPÉE (trop longue) : rien n'a été exécuté. Recommence avec UN SEUL appel d'outil "
+                           "par réponse, le plus court possible (par exemple une seule couleur ou un seul lot), puis enchaîne les suivants un par un.")
+
 ANNULATIONS = {}          # ident de la requête -> threading.Event (bouton Stop)
 
 
@@ -517,6 +521,7 @@ def _executer_chat(payload: ChatPayload, annulation=None):
         return reponse(tr(f"⏹ **Arrêté à ta demande.** {n} action(s) déjà exécutée(s) avant l'arrêt (voir « Actions »).",
                           f"⏹ **Stopped at your request.** {n} action(s) already executed before stopping (see “Actions”)."))
 
+    coupures = 0
     for _tour in range(max_tours):
         if annulation is not None and annulation.is_set():
             return arret()
@@ -534,6 +539,11 @@ def _executer_chat(payload: ChatPayload, annulation=None):
 
         if r.stop_reason == "max_tokens":
             logs.append(tr("⚠️ Réponse coupée (max_tokens atteint).", "⚠️ Response cut off (max_tokens reached)."))
+            if coupures < MAX_REPRISES_COUPURE:       # réponse coupée = rien d'exécuté : on redemande plus court au lieu d'abandonner
+                coupures += 1
+                logs.append(tr("↻ Nouvel essai avec une réponse plus courte.", "↻ Retrying with a shorter answer."))
+                historique_ia.append({"role": "user", "content": CONSIGNE_REPONSE_COUPEE})
+                continue
             texte = "".join(b.text for b in r.content if b.type == "text").strip()
             return reponse((texte + "\n\n" if texte else "") + tr("⚠️ Réponse coupée car trop longue.", "⚠️ Response cut off because it was too long."))
 
